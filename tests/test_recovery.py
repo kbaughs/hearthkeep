@@ -39,8 +39,9 @@ def w(p, data):
 class Recovery(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.old_home = os.environ.get("HOME")
-        os.environ["HOME"] = str(TMP / "home")
+        # Windows finds the home folder through USERPROFILE, everything else through HOME
+        cls.old_env = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
+        os.environ["HOME"] = os.environ["USERPROFILE"] = str(TMP / "home")
         os.environ["HEARTHKEEP_HOME"] = str(TMP / "home" / "OneDrive" / "Documents" / "Hearthkeep")
         home = TMP / "home"
         cls.wrong = home / "Documents" / "Electronic Arts" / "The Sims 4"
@@ -69,8 +70,11 @@ class Recovery(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        if cls.old_home is not None:
-            os.environ["HOME"] = cls.old_home
+        for k, v in cls.old_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
     def test_1_wrong_folder_is_flagged(self):
         r = scanner.scan(config.load_settings(), config.load_state())
