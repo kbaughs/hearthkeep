@@ -90,6 +90,17 @@ def _load_app():
 
 config, server = _load_app()
 
+if getattr(sys, "frozen", False):
+    # The .exe has no console, so send anything printed, and any hard crash, to a log file.
+    try:
+        _console = open(config.data_dir() / "hearthkeep-console.log", "a", encoding="utf-8", buffering=1)
+        _console.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n")
+        sys.stdout = sys.stderr = _console
+        import faulthandler
+        faulthandler.enable(_console)
+    except OSError:
+        pass
+
 
 def _log(msg: str) -> None:
     try:
@@ -140,10 +151,17 @@ def main() -> None:
                   "in an Edge window.")
         if webview is not None:
             try:
-                icon = Path(server.UI_DIR) / "logo.png"
+                _log(f"Opening the window (pywebview {getattr(webview, '__version__', '?')})")
+                opened = time.time()
                 webview.create_window(config.APP_NAME, url, width=1320, height=860,
                                       min_size=(1000, 680), background_color="#FBF7F1")
-                webview.start(icon=str(icon) if icon.exists() else None)
+                webview.start(private_mode=False,
+                              storage_path=str(config.data_dir() / "window-data"))
+                if server.HITS[0] == 0:
+                    # The window closed without ever showing Hearthkeep: use Edge instead.
+                    _log(f"The window closed after {time.time() - opened:.1f}s without loading; "
+                         "opening in Edge instead")
+                    raise RuntimeError("window never loaded")
                 httpd.shutdown()
                 return
             except Exception:  # noqa: BLE001

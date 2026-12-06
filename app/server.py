@@ -30,6 +30,7 @@ TOKEN = secrets.token_urlsafe(24)
 _scan_lock = threading.Lock()
 JOBS: dict[str, dict] = {}
 LAST_PING = [time.time()]
+HITS = [0]   # pages and requests served, so the launcher can tell if the window ever loaded
 PICTURE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 
 
@@ -512,6 +513,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        HITS[0] += 1
         path = self.path.split("?")[0]
         if path.startswith("/pictures/"):
             f = (config.pictures_dir() / Path(path).name).resolve()

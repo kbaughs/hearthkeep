@@ -11,7 +11,7 @@ PROBE = textwrap.dedent('''
     sys.path.append({root!r})   # hk_deps lives here; the real .exe has it built in
     sys.argv = ["Hearthkeep.py"]
     g = runpy.run_path({launcher!r}, run_name="launcher_probe")
-    print("LOADED", g["config"].APP_VERSION, g["config"].__file__)
+    print("LOADED", g["config"].APP_VERSION, g["config"].__file__, file=sys.__stdout__)
 ''')
 
 

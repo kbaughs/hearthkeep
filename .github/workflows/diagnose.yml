@@ -1,0 +1,37 @@
+name: Try the app on Windows
+# Builds Hearthkeep.exe like a release, opens it for 30 seconds, and collects its logs.
+on:
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - name: Build Hearthkeep.exe
+        run: >
+          python -m PyInstaller --noconfirm --windowed --name Hearthkeep
+          --icon build/hearthkeep.ico --distpath dist --workpath pyi-work
+          --add-data "app;code/app" --add-data "ui;code/ui"
+          --exclude-module app --collect-all webview --hidden-import hk_deps
+          Hearthkeep.py
+      - name: Open it and watch
+        shell: pwsh
+        run: |
+          $env:HEARTHKEEP_HOME = "$env:RUNNER_TEMP\hkdata"
+          python -m pip show pywebview pythonnet clr_loader | Select-String "Name|Version"
+          Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue | Select-Object pv
+          $p = Start-Process dist\Hearthkeep\Hearthkeep.exe -PassThru
+          Start-Sleep 30
+          $p.Refresh()
+          "Still running after 30s: $(-not $p.HasExited)"
+          if ($p.HasExited) { "Exit code: $($p.ExitCode)" }
+          Get-Process | Where-Object { $_.ProcessName -match "Hearthkeep|msedge|msedgewebview2" } | Select-Object ProcessName, Id, MainWindowTitle | Format-Table
+          "===== hearthkeep.log"; Get-Content "$env:HEARTHKEEP_HOME\hearthkeep.log" -ErrorAction SilentlyContinue
+          "===== hearthkeep-console.log"; Get-Content "$env:HEARTHKEEP_HOME\hearthkeep-console.log" -ErrorAction SilentlyContinue
+          "===== Windows crash reports"
+          Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match "Hearthkeep" } | Format-List TimeCreated, Id, ProviderName, Message
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
