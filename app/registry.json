@@ -1,0 +1,89 @@
+{
+  "registry_version": "2026-11-24",
+  "note": "Shared libraries and safety mods Hearthkeep knows about. 'markers' are text found inside other mods that tells us they need this library. 'presence' tells us the library itself is installed. Edit freely, or point Settings > Registry URL at a hosted copy so everyone gets updates.",
+  "libraries": [
+    {
+      "id": "xml_injector",
+      "name": "XML Injector",
+      "creator": "Scumbumbo (maintained by Triplis / LittleMsSam)",
+      "kind": "injector",
+      "url": "https://scumbumbomods.com/xml-injector",
+      "presence": {"filename": ["xmlinjector", "xml_injector"], "script_paths": ["xml_injector/"]},
+      "markers": ["xml_injector"],
+      "tip": "Many tuning mods silently do nothing without it."
+    },
+    {
+      "id": "lot51_core",
+      "name": "Lot 51 Core Library",
+      "creator": "Lot 51",
+      "kind": "core",
+      "url": "https://lot51.cc/core",
+      "presence": {"filename": ["lot51_core"], "script_paths": ["lot51_core/"]},
+      "markers": ["lot51_core"],
+      "tip": "Updates often after patches. If you change Pack Selection, restart the game."
+    },
+    {
+      "id": "midnitetech_library",
+      "name": "Midnitetech Mod Library",
+      "creator": "Midnitetech",
+      "kind": "core",
+      "url": "https://www.curseforge.com/sims4/mods/midnitetech-modlibrary",
+      "presence": {"filename": ["midnitetech_modlibrary"], "script_paths": []},
+      "markers": ["midnitetech_modlibrary"],
+      "tip": "Shared script used by Midnitetech mods."
+    },
+    {
+      "id": "universal_venue_list",
+      "name": "Universal Venue List",
+      "creator": "Basemental",
+      "kind": "core",
+      "url": "https://www.curseforge.com/sims4/search?search=universal%20venue%20list",
+      "presence": {"filename": ["universalvenuelist", "universal_venue_list", "venuelist"], "script_paths": []},
+      "markers": [],
+      "tip": "Venue mods often require it. Hearthkeep can only detect it by name."
+    },
+    {
+      "id": "mood_pack",
+      "name": "Mood Pack",
+      "creator": "Lumpinou",
+      "kind": "core",
+      "url": "https://www.patreon.com/lumpinou",
+      "presence": {"filename": ["moodpack", "mood_pack"], "script_paths": []},
+      "markers": [],
+      "tip": "Required by Lumpinou mods and some others. Detected by name only."
+    },
+    {
+      "id": "modguard",
+      "name": "ModGuard",
+      "creator": "TwistedMexi",
+      "kind": "safety",
+      "url": "https://www.curseforge.com/sims4/mods/modguard-mod-malware-protection",
+      "presence": {"filename": ["modguard"], "script_paths": []},
+      "markers": [],
+      "tip": "Blocks common malware tricks in script mods. Recommended for everyone using mods."
+    },
+    {
+      "id": "better_exceptions",
+      "name": "Better Exceptions",
+      "creator": "TwistedMexi",
+      "kind": "diagnostic",
+      "url": "https://www.curseforge.com/sims4/mods/better-exceptions",
+      "presence": {"filename": ["betterexceptions", "better_exceptions", "tmex-betterexceptions"], "script_paths": []},
+      "markers": [],
+      "tip": "Tells you which mod caused an in-game error. Great after a patch."
+    },
+    {
+      "id": "mccc",
+      "name": "MC Command Center",
+      "creator": "Deaderpool",
+      "kind": "popular",
+      "url": "https://deaderpool-mccc.com",
+      "presence": {"filename": ["mc_cmd_center", "mc_main", "mccc"], "script_paths": []},
+      "markers": [],
+      "tip": "Breaks often on big patches. All MCCC files must be the same version."
+    }
+  ],
+  "links": {
+    "ea_broken_list": "https://forums.ea.com/discussions/the-sims-4-mods-and-custom-content-en/mod--cc-issues-start-here/5035292"
+  }
+}

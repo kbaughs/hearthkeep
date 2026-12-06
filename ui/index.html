@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearthkeep</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+<script>window.HK_TOKEN = "{{TOKEN}}";</script>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <img src="logo.svg" alt="" width="38" height="38">
+      <div>
+        <div class="brand-name">Hearthkeep</div>
+        <div class="brand-sub">for The Sims 4</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <button data-page="home" class="active"><span class="ico">⌂</span>Home</button>
+      <button data-page="arrivals"><span class="ico">✉</span>Arrivals<span class="count" id="c-arrivals"></span></button>
+      <button data-page="collection"><span class="ico">❦</span>Collection</button>
+      <button data-page="tidy"><span class="ico">✧</span>Tidy Up</button>
+      <button data-page="checkup"><span class="ico">✚</span>Checkup<span class="count warn" id="c-checkup"></span></button>
+      <button data-page="updates"><span class="ico">☾</span>Updates<span class="count" id="c-updates"></span></button>
+      <button data-page="troubleshoot"><span class="ico">⚑</span>Troubleshoot</button>
+      <button data-page="history"><span class="ico">↺</span>History</button>
+      <button data-page="settings"><span class="ico">⚙</span>Settings</button>
+    </nav>
+    <div class="side-foot">
+      <div id="game-version" class="muted small"></div>
+      <button class="btn ghost small" id="btn-theme" title="Switch light and dark">☾ Dark mode</button>
+      <button class="btn ghost small" id="btn-rescan">Rescan Mods</button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <!-- HOME -->
+    <section class="page active" id="page-home">
+      <header class="page-head">
+        <h1 id="greeting">Welcome home</h1>
+        <p class="lede" id="home-lede">Looking through your Mods folder…</p>
+      </header>
+      <div id="app-update-banner"></div>
+      <div id="no-mods-banner"></div>
+      <div id="tidy-banner"></div>
+      <div id="patch-banner"></div>
+      <div class="shelf-wrap" id="shelf-wrap">
+        <div class="shelf-title"><h2>Your shelf</h2><span class="muted" id="shelf-total"></span></div>
+        <div class="shelf" id="shelf"></div>
+        <div class="shelf-legend" id="shelf-legend"></div>
+      </div>
+      <div class="home-grid">
+        <div class="panel">
+          <h2>Needs a look</h2>
+          <ul class="plain" id="home-issues"></ul>
+        </div>
+        <div class="panel">
+          <h2>Helper mods</h2>
+          <p class="muted small">Injectors and libraries other mods rely on.</p>
+          <ul class="plain libs" id="home-libs"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ARRIVALS -->
+    <section class="page" id="page-arrivals">
+      <header class="page-head row">
+        <div>
+          <h1>Arrivals</h1>
+          <p class="lede">New downloads from <span id="inbox-paths"></span>. Check where each one will go, then place it.</p>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" id="btn-refresh-inbox">Refresh</button>
+          <button class="btn primary" id="btn-place-all">Place all ready</button>
+        </div>
+      </header>
+      <div id="arrivals-list" class="stack"></div>
+    </section>
+
+    <!-- COLLECTION -->
+    <section class="page" id="page-collection">
+      <header class="page-head row">
+        <div>
+          <h1>Collection</h1>
+          <p class="lede">Everything in your Mods folder. Click a mod to edit it, or tick several to change them all at once.</p>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" id="btn-pause-scripts">Pause all script mods</button>
+        </div>
+      </header>
+      <div class="toolbar">
+        <input type="search" id="search" placeholder="Search by name, creator, folder or tag">
+        <div class="seg" id="kind-filter">
+          <button data-k="all" class="on">All</button>
+          <button data-k="script">Script mods</button>
+          <button data-k="package">Packages</button>
+          <button data-k="flag">Flagged</button>
+          <button data-k="paused">Paused</button>
+        </div>
+        <select id="tag-filter" aria-label="Filter by tag"><option value="">Any tag</option></select>
+      </div>
+      <div class="table-wrap"><table class="grid" id="mod-table"></table></div>
+      <div class="bulk-bar" id="bulk-bar" hidden></div>
+      <p class="muted small" id="table-foot"></p>
+    </section>
+
+    <!-- TIDY UP -->
+    <section class="page" id="page-tidy">
+      <header class="page-head">
+        <h1>Tidy Up</h1>
+        <p class="lede">Turn a big, messy Mods folder into a tidy one. Hearthkeep shows you every move first, and everything can be undone from History.</p>
+      </header>
+
+      <div class="panel" id="import-panel">
+        <div class="panel-head">
+          <div><h2>Bring mods over from another folder</h2>
+          <p class="muted small">Moves mods from another Mods folder into yours, sorted the usual way. Handy if you have two Sims 4 folders, or a backup to merge in. Script mods keep their files with them, and identical copies are left where they are.</p></div>
+          <button class="btn ghost" id="import-choose">Choose a folder</button>
+        </div>
+        <div id="import-suggest"></div>
+        <div id="import-result"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>Organize my Mods folder</h2>
+          <p class="muted small">Script mods go to Script Mods. CC goes into CAS, Build Buy and the rest, sorted by creator. Untick any folder you'd rather keep as it is.</p>
+          <label class="inline-check"><input type="checkbox" id="org-managed"> Also re-sort Hearthkeep's own folders (CAS, Build Buy and the rest) with the newest sorting and your rules</label></div>
+          <button class="btn primary" id="org-plan">Make a plan</button>
+        </div>
+        <div id="org-result"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>Duplicates</h2>
+          <p class="muted small">Finds exact copies, older versions, and the same CC item saved as two files. The newest copy is kept; older ones are set aside.</p></div>
+          <button class="btn primary" id="dup-find">Find duplicates</button>
+        </div>
+        <div id="dup-result"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>Set Aside</h2>
+          <p class="muted small" id="aside-info">Files Hearthkeep took out of Mods wait here until you empty it.</p></div>
+          <div class="actions"><button class="btn primary" id="aside-review">Look through Set Aside</button><button class="btn ghost" id="aside-open">Open folder</button><button class="btn danger" id="aside-empty">Empty Set Aside</button></div>
+        </div>
+        <div id="aside-result"></div>
+      </div>
+    </section>
+
+    <!-- CHECKUP -->
+    <section class="page" id="page-checkup">
+      <header class="page-head">
+        <h1>Checkup</h1>
+        <p class="lede">Things that stop mods loading or cause trouble. Every fix can be undone from History.</p>
+      </header>
+      <div id="issues-list" class="stack"></div>
+    </section>
+
+    <!-- UPDATES -->
+    <section class="page" id="page-updates">
+      <header class="page-head row">
+        <div>
+          <h1>Updates</h1>
+          <p class="lede">Hearthkeep watches the pages you download from and tells you when they change.</p>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" id="btn-broken-list">Open the EA broken mods list</button>
+          <button class="btn primary" id="btn-check-all">Check all now</button>
+        </div>
+      </header>
+      <div id="updates-patch"></div>
+      <div class="panel">
+        <h2>Helper mods to keep current</h2>
+        <p class="muted small">These break most often after a game patch. Download them only from the official pages.</p>
+        <div id="updates-libs" class="lib-grid"></div>
+      </div>
+      <div class="panel">
+        <h2>Watched mods</h2>
+        <div id="watch-list"></div>
+      </div>
+    </section>
+
+    <!-- TROUBLESHOOT -->
+    <section class="page" id="page-troubleshoot">
+      <header class="page-head">
+        <h1>Troubleshoot</h1>
+        <p class="lede">Work from the top down. Back up first, then try the gentle fixes before the big ones.</p>
+      </header>
+      <div class="tools">
+        <div class="tool">
+          <h3>Scan for broken mods</h3>
+          <p class="muted">Checks for damaged files, mods named in the game's error logs, mods older than the patch, and mods missing something they need.</p>
+          <button class="btn primary" id="t-scan">Scan for broken mods</button>
+        </div>
+        <div class="tool">
+          <h3>Back up</h3>
+          <p class="muted">Saves a zip copy in Documents/Hearthkeep/Backups.</p>
+          <div class="checks">
+            <label><input type="checkbox" value="mods" checked> Mods</label>
+            <label><input type="checkbox" value="tray" checked> Tray (lots, rooms, Sims)</label>
+            <label><input type="checkbox" value="saves" checked> Saves</label>
+          </div>
+          <div class="actions"><button class="btn primary" id="t-backup">Back up now</button><button class="btn link" id="t-backups-open">Open backups</button></div>
+          <div class="progress" id="t-progress" hidden><div></div><span></span></div>
+        </div>
+        <div class="tool">
+          <h3>Clear game cache</h3>
+          <p class="muted">Fixes missing thumbnails, odd CC and many glitches. The game rebuilds these files next time it starts.</p>
+          <button class="btn ghost" id="t-cache">Clear cache</button>
+        </div>
+        <div class="tool" id="t-mods-tool">
+          <h3>Create the Mods folder</h3>
+          <p class="muted" id="t-mods-text"></p>
+          <button class="btn ghost" id="t-create">Create Mods folder</button>
+        </div>
+        <div class="tool">
+          <h3>Remove all mods</h3>
+          <p class="muted">Moves everything out of Mods into Documents/Hearthkeep/Removed Mods, so you can test the game without mods. Undo brings it all back.</p>
+          <button class="btn ghost" id="t-remove">Remove all mods</button>
+        </div>
+        <div class="tool danger-zone">
+          <h3>Delete all mods</h3>
+          <p class="muted">Permanently deletes everything in your Mods folder. This cannot be undone. Back up first.</p>
+          <button class="btn danger" id="t-delete">Delete all mods</button>
+        </div>
+      </div>
+      <div id="t-report"></div>
+      <div class="panel" id="t-logs-panel">
+        <h2>Game error logs</h2>
+        <p class="muted small">The game writes lastException files when something goes wrong. Hearthkeep reads them and points to the mods named inside.</p>
+        <div id="t-logs"></div>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="page" id="page-history">
+      <header class="page-head">
+        <h1>History</h1>
+        <p class="lede">Every move Hearthkeep made. Undo puts files back where they were.</p>
+      </header>
+      <div id="history-list" class="stack"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="page-settings">
+      <header class="page-head">
+        <h1>Settings</h1>
+        <p class="lede">Changes save when you press Save settings.</p>
+      </header>
+      <form id="settings-form" class="form">
+        <div class="panel">
+          <h2>Look and feel</h2>
+          <div class="field-row">
+            <span>Theme</span>
+            <div class="seg" data-name="theme"><button type="button" data-v="light">Light</button><button type="button" data-v="dark">Dark</button><button type="button" data-v="system">Match my computer</button></div>
+          </div>
+          <div class="field-row">
+            <span>Text size</span>
+            <div class="seg" data-name="text_size"><button type="button" data-v="normal">Normal</button><button type="button" data-v="large">Large</button></div>
+          </div>
+          <label>Open on<select name="start_page"><option value="home">Home</option><option value="arrivals">Arrivals</option><option value="collection">Collection</option><option value="checkup">Checkup</option></select></label>
+          <label class="check"><input type="checkbox" name="show_shelf"> Show the bookshelf on Home</label>
+          <label class="check"><input type="checkbox" name="reduce_motion"> Reduce motion</label>
+        </div>
+
+        <div class="panel">
+          <h2>Folders</h2>
+          <label>The Sims 4 folder<input name="sims_dir"><small>Where your Mods, Tray and saves live. Leave blank for the usual place.</small></label>
+          <div class="folder-list-wrap">
+            <span class="label">Downloads to watch</span>
+            <div id="inbox-list" class="folder-list"></div>
+            <button type="button" class="btn ghost small" id="add-inbox">Add a folder</button>
+            <small class="muted">Hearthkeep checks these folders for new mods and CC. Tip: a separate "Sims Downloads" folder keeps things tidy.</small>
+          </div>
+          <label>Game install folder<input name="game_dir"><small>Used to see which packs you have. Leave blank to find it automatically.</small></label>
+        </div>
+
+        <div class="panel">
+          <h2>Sorting</h2>
+          <label class="check"><input type="checkbox" name="auto_sort"> Place new downloads automatically when nothing looks wrong</label>
+          <label class="check"><input type="checkbox" name="use_creator_subfolders"> Put custom content in creator folders when the creator is known</label>
+          <label class="check"><input type="checkbox" name="cas_subfolders"> Split CAS into Hair, Clothing, Shoes, Accessories, Makeup, Skin &amp; Body, and Sliders &amp; Presets</label>
+          <label>Script mods folder<input name="script_folder"><small>All script mods go in this one folder, directly inside Mods, so they always load.</small></label>
+          <fieldset>
+            <legend>Folder names for packages</legend>
+            <div class="two">
+              <label>CAS (hair, clothes, makeup)<input name="cat_cas"></label>
+              <label>Build Buy<input name="cat_buildbuy"></label>
+              <label>Gameplay tuning<input name="cat_gameplay"></label>
+              <label>Poses and animations<input name="cat_poses"></label>
+              <label>Overrides and defaults<input name="cat_overrides"></label>
+              <label>Everything else<input name="cat_other"></label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="panel">
+          <h2>Sorting rules</h2>
+          <p class="muted small">Your own rules win over Hearthkeep's guesses. Tip: in Collection, tick some mods and use Move to… with "Remember this" to make a rule without coming here.</p>
+          <div id="rules-list" class="rules-list"></div>
+          <div class="rule-add">
+            <select id="r-match"><option value="creator">Creator is</option><option value="name">Name contains</option></select>
+            <input id="r-text" placeholder="e.g. Pralinesims">
+            <span class="muted">go to</span>
+            <input id="r-folder" list="dl-rule-folders" placeholder="e.g. CAS/Accessories">
+            <datalist id="dl-rule-folders"></datalist>
+            <button type="button" class="btn ghost small" id="r-add">Add rule</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Packs</h2>
+          <p class="muted small" id="packs-status"></p>
+          <div class="field-row">
+            <span>How to know my packs</span>
+            <div class="seg" data-name="packs_mode"><button type="button" data-v="auto">Find them for me</button><button type="button" data-v="manual">I'll tick them</button></div>
+          </div>
+          <div id="packs-grid" class="packs-grid"></div>
+        </div>
+
+        <div class="panel">
+          <h2>Updates</h2>
+          <label class="check"><input type="checkbox" name="check_updates_on_open"> Check watched mods for updates when Hearthkeep opens</label>
+          <label>CurseForge API key (optional)<input name="curseforge_api_key" type="password" autocomplete="off"><small>Lets Hearthkeep check CurseForge mods. Keys are free from the CurseForge for Studios console.</small></label>
+          <label>Shared helper list link (optional)<input name="registry_url" placeholder="https://…/registry.json"><small>A hosted copy of Hearthkeep's helper mod list, so it stays current without app updates.</small></label>
+        </div>
+
+        <div class="panel">
+          <h2>About Hearthkeep</h2>
+          <p class="muted small" id="about-version"></p>
+          <label class="check"><input type="checkbox" name="check_app_updates"> Check for new versions of Hearthkeep when it opens</label>
+          <div class="actions"><button type="button" class="btn small" id="about-check">Check for updates</button></div>
+          <p class="small" id="about-status"></p>
+        </div>
+
+        <div class="panel">
+          <h2>Safety</h2>
+          <label class="check"><input type="checkbox" name="guard_game_running"> Don't move mods while The Sims 4 is running</label>
+          <button type="button" class="btn link" id="rerun-welcome">Run the welcome setup again</button>
+        </div>
+
+        <div class="form-foot">
+          <span class="muted small" id="data-path"></span>
+          <button class="btn primary" type="submit">Save settings</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<!-- WELCOME -->
+<div class="welcome" id="welcome" hidden>
+  <div class="welcome-card">
+    <div class="welcome-top">
+      <img src="logo.svg" alt="" width="52" height="52">
+      <div class="steps" id="w-steps"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div id="w-body"></div>
+    <div class="welcome-foot">
+      <button class="btn ghost" id="w-back">Back</button>
+      <button class="btn primary" id="w-next">Next</button>
+    </div>
+  </div>
+</div>
+
+<div class="drawer" id="drawer" hidden></div>
+<div class="modal-back" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3 id="modal-title"></h3>
+    <div id="modal-body"></div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="modal-cancel">Cancel</button>
+      <button class="btn primary" id="modal-ok">Go ahead</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="pic-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+<div class="toast" id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

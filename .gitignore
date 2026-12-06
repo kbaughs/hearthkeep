@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+/dist/
+/pyi-work/
+*.spec
+.DS_Store
+Thumbs.db

@@ -1,0 +1,65 @@
+name: Release
+# Push a tag like v0.4.0 (matching APP_VERSION in app/config.py) to build and publish:
+#   Hearthkeep-Setup-<v>.exe   the installer for new players
+#   Hearthkeep-Windows-<v>.zip the same app without an installer
+#   hearthkeep-code-<v>.zip    the small update Hearthkeep downloads by itself
+#   update.json                tells Hearthkeep what's new and how to check the download
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build (without the v)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Work out the version
+        shell: bash
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ]; then V="${GITHUB_REF_NAME#v}"; fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+      - name: Install build tools
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Run the tests
+        run: python -m unittest discover tests
+      - name: Package the code update
+        run: python build/make_update.py ${{ env.VERSION }} dist
+      - name: Build Hearthkeep.exe
+        run: >
+          python -m PyInstaller --noconfirm --windowed --name Hearthkeep
+          --icon build/hearthkeep.ico --distpath dist --workpath pyi-work
+          --add-data "app;code/app" --add-data "ui;code/ui"
+          --exclude-module app --collect-all webview --hidden-import hk_deps
+          Hearthkeep.py
+      - name: Remove stray caches from the bundle
+        shell: pwsh
+        run: Get-ChildItem dist\Hearthkeep -Recurse -Directory -Filter __pycache__ | Where-Object { $_.FullName -like '*\code\*' } | Remove-Item -Recurse -Force
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=${{ env.VERSION }} build\installer.iss
+      - name: Zip the portable version
+        shell: pwsh
+        run: Compress-Archive -Path dist\Hearthkeep\* -DestinationPath dist\Hearthkeep-Windows-${{ env.VERSION }}.zip
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" \
+            "dist/Hearthkeep-Setup-$VERSION.exe" \
+            "dist/Hearthkeep-Windows-$VERSION.zip" \
+            "dist/hearthkeep-code-$VERSION.zip" \
+            "dist/update.json" \
+            --title "Hearthkeep $VERSION" --notes-file dist/notes.md
