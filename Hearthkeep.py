@@ -21,7 +21,7 @@ import webbrowser
 from pathlib import Path
 
 # Bump when the .exe itself changes in a way code updates depend on (new libraries).
-LAUNCHER_VERSION = 1
+LAUNCHER_VERSION = 2
 
 if sys.version_info < (3, 10):
     print("Hearthkeep needs Python 3.10 or newer. You have "

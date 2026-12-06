@@ -21,7 +21,7 @@ import threading
 from pathlib import Path
 
 APP_NAME = "Hearthkeep"
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 
 _lock = threading.Lock()
 

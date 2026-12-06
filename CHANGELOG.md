@@ -2,6 +2,13 @@
 
 Every change to Hearthkeep, newest first.
 
+## 0.4.1 (December 6, 2026)
+
+### Fixed
+- **Hearthkeep.exe closed right away without opening.** The launcher gave the window a PNG picture as its icon, and on Windows the window helper only accepts .ico files, so it crashed before it could show anything. If you installed 0.4.0, download and run **Hearthkeep-Setup-0.4.1.exe**; it installs over the old one and your mods and settings stay as they are.
+- If the window ever closes without loading, Hearthkeep now opens in an Edge window instead of disappearing.
+- Hard crashes are now written to `Documents/Hearthkeep/hearthkeep-console.log`, so problems like this one can be found quickly.
+
 ## 0.4.0 (December 6, 2026)
 
 ### New

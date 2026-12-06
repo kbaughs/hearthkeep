@@ -4,7 +4,7 @@ A cozy, careful mod manager for The Sims 4 on Windows.
 
 Hearthkeep sorts your new downloads into the right folders, warns you when a game patch may have broken your script mods, tells you when a mod needs a pack or another mod you don't have, and helps you troubleshoot without risking your files.
 
-Version 0.4.0. See [CHANGELOG.md](CHANGELOG.md) for what's new.
+Version 0.4.1. See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
 ---
 
