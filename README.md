@@ -123,3 +123,7 @@ Some PCs end up with one Sims 4 folder in `Documents` and another in `OneDrive\D
 - **Making a release.** Set `APP_VERSION` in `app/config.py`, add a CHANGELOG section with the same number, then push a tag: `git tag v0.4.1 && git push origin v0.4.1`. GitHub Actions runs the tests and publishes the installer, the portable zip, the code update and `update.json`.
 - **When an update needs a new .exe** (a new library, or a standard library module the launcher doesn't include yet): add the import to `hk_deps.py` and raise `LAUNCHER_VERSION` in `Hearthkeep.py`. Players on older launchers are then told to download the new installer instead of getting a code update they can't run.
 - `build_windows.bat` builds the .exe on your own PC.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Hearthkeep is a fan-made tool and isn't made by or connected to Electronic Arts or Maxis.
