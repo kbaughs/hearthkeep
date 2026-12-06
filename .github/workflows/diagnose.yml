@@ -2,6 +2,10 @@ name: Try the app on Windows
 # Builds Hearthkeep.exe like a release, opens it for 30 seconds, and collects its logs.
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Try a published release instead (like 0.4.0); leave blank to build from main"
+        required: false
 jobs:
   run:
     runs-on: windows-latest
@@ -11,7 +15,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements.txt pyinstaller
+      - name: Get the published release
+        if: ${{ github.event.inputs.release != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v${{ github.event.inputs.release }}" -p "Hearthkeep-Windows-*.zip" -D rel
+          mkdir -p dist/Hearthkeep && unzip -q rel/*.zip -d dist/Hearthkeep
       - name: Build Hearthkeep.exe
+        if: ${{ github.event.inputs.release == '' }}
         run: >
           python -m PyInstaller --noconfirm --windowed --name Hearthkeep
           --icon build/hearthkeep.ico --distpath dist --workpath pyi-work
