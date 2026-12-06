@@ -137,6 +137,10 @@ def api_pause(b):
     return sorter.pause(b.get("ids", []), _settings())
 
 
+def api_remove(b):
+    return sorter.remove(b.get("ids", []), _settings(), with_group=b.get("with_group", True))
+
+
 def api_pause_scripts(_):
     return sorter.pause_all_scripts(_settings())
 

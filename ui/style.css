@@ -489,3 +489,6 @@ legend { font-weight: 500; padding: 0 6px; }
 #app-update-banner .grow{flex:1;min-width:0}
 #app-update-banner details{margin-top:.3rem}
 #app-update-banner summary{cursor:pointer}
+
+.danger-text{color:var(--rose-ink)}
+.issue-files .file-acts{display:inline-flex;gap:.6rem;flex-shrink:0}

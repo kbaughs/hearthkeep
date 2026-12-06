@@ -4,7 +4,7 @@ A cozy, careful mod manager for The Sims 4 on Windows.
 
 Hearthkeep sorts your new downloads into the right folders, warns you when a game patch may have broken your script mods, tells you when a mod needs a pack or another mod you don't have, and helps you troubleshoot without risking your files.
 
-Version 0.4.1. See [CHANGELOG.md](CHANGELOG.md) for what's new.
+Version 0.4.2. See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
 ---
 
@@ -29,7 +29,7 @@ Prefer not to install? Download **Hearthkeep-Windows-<version>.zip**, unzip it a
 |---|---|
 | **Home** | See your collection as a bookshelf, what needs attention, and whether helper mods like XML Injector and Lot 51 Core Library are installed. |
 | **Arrivals** | See new downloads from your watched folders, where each file will go, and any warnings. Place them one at a time or all at once. |
-| **Collection** | Browse every mod. Add tags, a picture, notes, its download page, and what packs or mods it needs. Pause any mod. Filter by type, tag, or "Flagged". Tick many mods to change them all at once. |
+| **Collection** | Browse every mod. Add tags, a picture, notes, its download page, and what packs or mods it needs. Pause or delete any mod. Filter by type, tag, or "Flagged". Tick many mods to change them all at once. |
 | **Tidy Up** | Organize an existing Mods folder from a plan you can review folder by folder. Find duplicates (exact copies, older versions, the same CC item in two files) and set aside the older ones. Bring mods over from another folder. Look through Set Aside and put things back. Empty Set Aside when you're sure. |
 | **Checkup** | Fix common problems: script mods too deep to load, duplicates, old versions, zips and tray files in the wrong place, unsafe files, missing helper mods. Mark a file safe to stop seeing a warning about it. |
 | **Updates** | See which script mods are older than the latest patch, which helper mods to keep current, and whether the pages you watch have changed. |

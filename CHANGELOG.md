@@ -2,6 +2,13 @@
 
 Every change to Hearthkeep, newest first.
 
+## 0.4.2 (December 6, 2026)
+
+### New
+- **Delete a mod** without going to the folder yourself. It's in three places: the mod's details (next to Pause), the bar that appears when you tick several mods in Collection, and next to each file in a Checkup warning. Deleted mods go to Set Aside, out of the game's reach, and one Undo in History puts them back. They're only gone for good when you empty Set Aside in Tidy Up.
+  - From Collection, deleting a script mod takes the package and settings files that came with it, the same way Pause does.
+  - From Checkup, only the exact file listed goes, so deleting a stray copy never takes a whole script mod with it.
+
 ## 0.4.1 (December 6, 2026)
 
 ### Fixed

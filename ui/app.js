@@ -444,7 +444,8 @@ function drawBulkBar() {
     <button class="btn ghost small" id="b-needs">Needs…</button>
     <button class="btn ghost small" id="b-move">Move to…</button>
     <button class="btn ghost small" id="b-keep">Keep</button>
-    <button class="btn ghost small" id="b-pause">Pause</button>`}
+    <button class="btn ghost small" id="b-pause">Pause</button>
+    <button class="btn ghost small danger-text" id="b-delete">Delete</button>`}
     <button class="btn link small" id="b-clear">Clear</button>`;
   const ids = () => [...S.sel];
   if ($("#b-all")) $("#b-all").onclick = () => { S.visible.forEach((id) => S.sel.add(id)); renderTable(); };
@@ -462,6 +463,11 @@ function drawBulkBar() {
     const ok = await confirmBox(`Keep ${n} mod${n > 1 ? "s" : ""}?`, "Kept mods are left out of Checkup, the Flagged filter and the broken mods scan, so you stop seeing warnings you've already checked. You can un-keep them any time.", "Keep");
     if (!ok) return;
     await api("bulk_mod", { ids: ids(), keep: true }); toast(`Kept ${n}`); S.sel.clear(); rescan(true);
+  };
+  $("#b-delete").onclick = async () => {
+    const ok = await confirmBox(`Delete ${n} mod${n > 1 ? "s" : ""}?`, `They move to <span class="path">Hearthkeep/Set Aside</span>, out of the game's reach. Script mods take the files that came with them. One Undo in History puts them all back. They're only gone for good when you empty Set Aside in Tidy Up.`, "Delete", true);
+    if (!ok) return;
+    const r = await api("remove", { ids: ids() }); toast(`Deleted ${r.count} file${r.count !== 1 ? "s" : ""}. Undo it in History.`); S.sel.clear(); rescan(true);
   };
   $("#b-pause").onclick = async () => {
     const ok = await confirmBox(`Pause ${n} mod${n > 1 ? "s" : ""}?`, `They move to <span class="path">Hearthkeep/Paused Mods</span> so the game skips them. Script mods take the files that came with them.`, "Pause");
@@ -598,6 +604,7 @@ function openDrawer(id) {
       <button class="btn ghost" id="d-reveal">Show in folder</button>
       <button class="btn ghost" id="d-move">Move to…</button>
       <button class="btn ghost" id="d-pause">Pause</button>
+      <button class="btn ghost danger-text" id="d-delete">Delete</button>
     </div>`;
   d.hidden = false;
 
@@ -676,6 +683,13 @@ function openDrawer(id) {
     toast(res.ok ? (res.changed ? "The page changed. There may be an update." : res.note || `No change${res.summary ? ": " + res.summary : ""}`) : res.error, !res.ok);
     rescan(true);
   };
+  $("#d-delete").onclick = async () => {
+    const ok = await confirmBox("Delete this mod?", `${f.kind === "script" ? "It and the files that came with it move" : "It moves"} to <span class="path">Hearthkeep/Set Aside</span>, out of the game's reach. Changed your mind? Undo it in History. It's only gone for good when you empty Set Aside in Tidy Up.`, "Delete", true);
+    if (!ok) return;
+    const r = await api("remove", { ids: [f.id] });
+    toast(r.count ? "Deleted. Undo it in History." : "That file wasn't there anymore.");
+    closeDrawer(); rescan(true);
+  };
   $("#d-pause").onclick = async () => {
     const ok = await confirmBox("Pause this mod?", `${f.kind === "script" ? "It and the files that came with it move" : "The file moves"} to <span class="path">Hearthkeep/Paused Mods</span> so the game skips it. Turn it back on from Collection, Paused.`, "Pause");
     if (ok) { await api("pause", { ids: [f.id] }); toast("Paused"); closeDrawer(); rescan(true); }
@@ -732,7 +746,7 @@ function renderIssues() {
           ${i.files.length ? `<button class="btn ghost small" data-safe-all="${idx}">Mark all safe</button>` : `<button class="btn ghost small" data-hide="${idx}">Hide this</button>`}
         </div>
       </div>
-      ${i.files.length ? `<ul class="issue-files">${i.files.slice(0, 40).map((f) => `<li><span>${esc(f)}</span><button class="btn link small" data-safe="${idx}" data-file="${esc(f)}">Mark safe</button></li>`).join("")}${i.files.length > 40 ? `<li>and ${i.files.length - 40} more</li>` : ""}</ul>` : ""}
+      ${i.files.length ? `<ul class="issue-files">${i.files.slice(0, 40).map((f) => `<li><span>${esc(f)}</span><span class="file-acts"><button class="btn link small" data-safe="${idx}" data-file="${esc(f)}">Mark safe</button><button class="btn link small danger-text" data-del="${idx}" data-file="${esc(f)}">Delete</button></span></li>`).join("")}${i.files.length > 40 ? `<li>and ${i.files.length - 40} more</li>` : ""}</ul>` : ""}
     </div>`).join("") + foot;
   }
   $$("[data-link]", box).forEach((b) => (b.onclick = () => api("open_url", { url: b.dataset.link })));
@@ -746,6 +760,13 @@ function renderIssues() {
   $$("[data-safe]", box).forEach((b) => (b.onclick = async () => {
     await api("keep_files", { issue: list[+b.dataset.safe].id, files: [b.dataset.file] });
     toast("Marked safe for this check"); rescan(true);
+  }));
+  $$("[data-del]", box).forEach((b) => (b.onclick = async () => {
+    const file = b.dataset.file;
+    const ok = await confirmBox("Delete this file?", `<span class="path">${esc(file)}</span> moves to <span class="path">Hearthkeep/Set Aside</span>. Only this file goes, nothing that came with it. Undo it in History.`, "Delete", true);
+    if (!ok) return;
+    const r = await api("remove", { ids: [file], with_group: false });
+    toast(r.count ? "Deleted. Undo it in History." : "Only files can be deleted here, not folders.", !r.count); rescan(true);
   }));
   $$("[data-safe-all]", box).forEach((b) => (b.onclick = async () => {
     const i = list[+b.dataset.safeAll];

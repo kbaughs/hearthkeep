@@ -625,6 +625,34 @@ def pause(rels: list[str], settings: dict) -> dict:
     return {"ok": True, "count": len(ops)}
 
 
+def remove(rels: list[str], settings: dict, with_group: bool = True) -> dict:
+    """Delete mods by moving them to Set Aside. Undo from History puts them back.
+
+    with_group: also take the files that belong with a script mod (from Collection).
+    Off for Checkup, where only the exact flagged file should go.
+    """
+    guard(settings)
+    mods = config.mods_dir(settings)
+    dest = config.set_aside_dir() / f"Deleted {time.strftime('%Y-%m-%d %H.%M.%S')}"
+    ops: list = []
+    seen: set = set()
+    for rel in rels:
+        p = mods / rel
+        try:
+            p.resolve().relative_to(mods.resolve())
+        except (ValueError, OSError):
+            continue
+        files = _group_for(rel, settings) if with_group else ([p] if p.exists() else [])
+        for f in files:
+            if f in seen or not f.is_file():
+                continue
+            seen.add(f)
+            _move(f, dest / f.relative_to(mods), ops)
+    n = len(ops)
+    entry = _record(f"Deleted {n} file{'s' if n != 1 else ''} (in Set Aside)", ops)
+    return {"ok": True, "count": n, "journal": entry["id"]}
+
+
 def pause_all_scripts(settings: dict) -> dict:
     mods = config.mods_dir(settings)
     rels = [str(p.relative_to(mods)) for p in mods.rglob("*.ts4script")] if mods.exists() else []
