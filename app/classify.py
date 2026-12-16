@@ -19,6 +19,9 @@ DANGER_EXTS = {".exe", ".bat", ".cmd", ".scr", ".msi", ".ps1", ".vbs", ".js", ".
                ".url", ".dll", ".jar", ".com", ".pif"}
 JUNK_EXTS = {".txt", ".md", ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".html",
              ".htm", ".rtf", ".doc", ".docx", ".py", ".pyc"}
+# A few well-known mods ship a .dll that must sit beside their .ts4script. Every other
+# .dll stays blocked. Matched by exact file name only.
+TRUSTED_DLLS = {"tyjokr_colorsliders.dll"}
 # Settings and log files some script mods keep next to their .ts4script (MCCC, Core Library).
 COMPANION_EXTS = {".cfg", ".ini", ".json", ".log", ".xml", ".dat"}
 
@@ -83,6 +86,8 @@ def file_kind(name: str) -> str:
         return "tray"
     if e in ARCHIVE_EXTS:
         return "archive"
+    if e == ".dll" and name.lower().rsplit("/", 1)[-1].rsplit("\\", 1)[-1] in TRUSTED_DLLS:
+        return "companion"
     if e in DANGER_EXTS:
         return "danger"
     if name.lower() == "resource.cfg":

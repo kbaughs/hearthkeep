@@ -97,8 +97,9 @@ class Tidy(unittest.TestCase):
         for g in res["groups"]:
             by_kind.setdefault(g["kind"], []).append(g)
         ex = by_kind["exact"][0]
-        self.assertEqual(ex["keep"]["name"], "Ivy_Top copy.package")
-        self.assertEqual(ex["remove"][0]["name"], "Ivy_Top.package")
+        # Identical files: keep the properly named one, not the newer "copy".
+        self.assertEqual(ex["keep"]["name"], "Ivy_Top.package")
+        self.assertEqual(ex["remove"][0]["name"], "Ivy_Top copy.package")
         self.assertEqual(len(by_kind["version"]), 1)
         ver = by_kind["version"][0]
         self.assertEqual(ver["keep"]["name"], "Okru_Ring_v2.package")
@@ -113,7 +114,8 @@ class Tidy(unittest.TestCase):
         ticked = [r["id"] for g in res["groups"] if g["ticked"] for r in g["remove"]]
         out = duplicates.set_aside(self.s, ticked)
         self.assertEqual(out["count"], 3)
-        self.assertFalse((self.mods / "CAS/Ivy/Ivy_Top.package").exists())
+        self.assertFalse((self.mods / "CAS/Ivy/Ivy_Top copy.package").exists())
+        self.assertTrue((self.mods / "CAS/Ivy/Ivy_Top.package").exists())
         self.assertTrue((self.mods / "CAS/Merged_All_CC.package").exists())
         info = duplicates.set_aside_info()
         self.assertGreaterEqual(info["files"], 3)

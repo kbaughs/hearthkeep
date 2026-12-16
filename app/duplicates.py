@@ -34,9 +34,22 @@ def version_of(name: str) -> tuple:
     return tuple(int(x) for x in re.split(r"[._]", found[-1]) if x.isdigit())
 
 
-def _rank(members: list[dict]) -> list[dict]:
+STRAY_FOLDERS = ("unsorted/", "set aside/", "downloads/")
+
+
+def _tidiness(m: dict) -> tuple:
+    """Higher is tidier: not named like a copy, not in Unsorted, in a creator folder."""
+    rel = m["id"].replace("\\", "/").lower()
+    copyish = bool(COPY_RE.search(m["name"])) or m["name"].lower().startswith("copy")
+    return (not copyish, not rel.startswith(STRAY_FOLDERS), rel.count("/"))
+
+
+def _rank(members: list[dict], exact: bool = False) -> list[dict]:
     """Best copy first: highest version in the name (when names have them), then newest
-    date, then a name without 'Copy' or '(2)'."""
+    date, then a name without 'Copy' or '(2)'. Identical copies have nothing newer to
+    prefer, so the one in the tidiest place is kept."""
+    if exact:
+        return sorted(members, key=_tidiness, reverse=True)
     versions = [version_of(m["name"]) for m in members]
     use_versions = all(versions) and len(set(versions)) > 1
     return sorted(members, key=lambda m: (version_of(m["name"]) if use_versions else (),
@@ -64,7 +77,7 @@ def find(settings: dict, progress=lambda pct, msg: None) -> dict:
     removed: set[str] = set()
 
     def add_group(kind, members, why):
-        members = _rank(members)
+        members = _rank(members, exact=(kind == "exact"))
         keep, rest = members[0], [m for m in members[1:] if m["id"] not in removed]
         if not rest:
             return

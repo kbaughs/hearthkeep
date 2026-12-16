@@ -173,7 +173,8 @@ def plan_item(src: Path, settings: dict, reg: dict, index: dict,
     else:
         st = src.stat()
         size, mtime, main_name = st.st_size, st.st_mtime, src.name
-    item = {"id": str(src), "name": main_name, "folder": str(src.parent if group is None else src),
+    item = {"id": str(src), "name": main_name,
+            "folder": str(src.parent if (group is None or src.is_file()) else src),
             "title": classify.clean_title(main_name), "size": size, "mtime": mtime,
             "warnings": [], "placements": [], "status": "ready", "kind": "", "category": "",
             "is_update": False, "needs": [], "files": [str(p) for p in group] if group else []}
@@ -389,23 +390,54 @@ def _inbox_file(path: str, settings: dict) -> Path | None:
     return None
 
 
+def _belongs_to(script: Path, other: Path) -> bool:
+    """A loose file that came with a loose script mod: same folder, name starts with the
+    script's name (tyjokr_ColorSliders.ts4script -> tyjokr_ColorSliders_CAS.package)."""
+    stem = script.stem.lower()
+    name = other.name.lower()
+    if len(stem) < 6 or other == script or not name.startswith(stem):
+        return False
+    return name[len(stem)] in "._- "
+
+
+def inbox_units(settings: dict) -> list[tuple[Path, list | None]]:
+    """Downloads to show in Arrivals: (file, None) or (script, [script + its loose files])."""
+    files = []
+    for d in config.inbox_dirs(settings):
+        if d.exists():
+            files += [p for p in d.iterdir() if p.is_file()
+                      and not p.name.endswith((".crdownload", ".part", ".tmp"))]
+    units, used = [], set()
+    for sc in [p for p in files if classify.file_kind(p.name) == "script"]:
+        mates = [p for p in files if p.parent == sc.parent and _belongs_to(sc, p)
+                 and classify.file_kind(p.name) in ("package", "companion")]
+        if mates:
+            units.append((sc, [sc] + mates))
+            used.update([sc, *mates])
+    for p in files:
+        if p in used:
+            continue
+        kind = classify.file_kind(p.name)
+        if kind in SIMS_KINDS or kind == "archive":
+            units.append((p, None))
+    return sorted(units, key=lambda u: u[0].stat().st_mtime, reverse=True)
+
+
+def _unit_group(src: Path, settings: dict) -> list | None:
+    for p, group in inbox_units(settings):
+        if p == src:
+            return group
+    return None
+
+
 def list_inbox(settings: dict) -> dict:
     reg = classify.registry(settings.get("registry_url", ""))
     dirs = config.inbox_dirs(settings)
     out = {"folders": [{"path": str(d), "exists": d.exists()} for d in dirs], "items": []}
     index = _installed_index(config.mods_dir(settings))
-    files = []
-    for d in dirs:
-        if d.exists():
-            files += [p for p in d.iterdir() if p.is_file()]
-    for p in sorted(files, key=lambda x: x.stat().st_mtime, reverse=True):
-        kind = classify.file_kind(p.name)
-        if kind not in SIMS_KINDS and kind != "archive":
-            continue
-        if p.name.endswith((".crdownload", ".part", ".tmp")):
-            continue
+    for p, group in inbox_units(settings):
         try:
-            item = plan_item(p, settings, reg, index)
+            item = plan_item(p, settings, reg, index, group=group)
         except Exception as exc:  # noqa: BLE001
             item = {"id": str(p), "name": p.name, "folder": str(p.parent), "title": p.name,
                     "status": "blocked", "warnings": [f"Could not read: {exc}"],
@@ -477,7 +509,8 @@ def place(item_ids: list[str], settings: dict, force: bool = False) -> dict:
             skipped.append({"id": iid, "reason": "File is no longer in the folder"})
             continue
         index = _installed_index(mods)
-        item = plan_item(src, settings, reg, index)
+        group = _unit_group(src, settings)
+        item = plan_item(src, settings, reg, index, group=group)
         if item["status"] in ("blocked", "manual", "skip") or (
                 item["status"] == "held" and not force):
             skipped.append({"id": iid, "reason": item["status"]})
@@ -495,7 +528,9 @@ def set_aside_inbox(item_ids: list[str], settings: dict) -> dict:
     for iid in item_ids:
         src = _inbox_file(iid, settings)
         if src is not None:
-            _move(src, dest / src.name, ops)
+            for f in _unit_group(src, settings) or [src]:
+                if f.exists():
+                    _move(f, dest / f.name, ops)
     _record("Set aside downloads", ops)
     return {"ok": True, "count": len(ops)}
 

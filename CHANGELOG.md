@@ -2,6 +2,18 @@
 
 Every change to Hearthkeep, newest first.
 
+## 0.5.1 (December 15, 2026)
+
+### New
+- **Color Sliders is now a helper mod** on the Updates page, with an Update button. It hooks into the game engine, so it usually breaks when the game updates and Sims turn red and white with question marks. Update it after every patch.
+- **Select many in Arrivals.** Tick downloads (or Select all), then Place selected or Set aside selected. Downloads that aren't ready stay put for you to look at.
+- **Tick all and Untick all in Duplicates,** for the whole list and for each section (exact copies, older versions and so on).
+
+### Fixed
+- Color Sliders' `tyjokr_ColorSliders.dll` was treated as unsafe. Checkup listed it as a possibly unsafe file, and a Color Sliders download was blocked in Arrivals. That one file, by exact name, is now allowed and placed beside its script. Every other .dll is still blocked.
+- Loose script mods in your downloads folder now arrive as one item with the files that share their name (packages, settings, Color Sliders' .dll), so they're placed together in the same folder.
+- For identical copies, Duplicates now keeps the one in its proper folder without "copy" in its name, and sets aside the stray copy. It used to keep whichever was newer, even if that was a "copy" sitting in Unsorted.
+
 ## 0.5.0 (December 15, 2026)
 
 ### New

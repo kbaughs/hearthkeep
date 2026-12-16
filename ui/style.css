@@ -506,3 +506,13 @@ legend { font-weight: 500; padding: 0 6px; }
 #backup-card .banner{align-items:center}
 label > .row{display:flex;gap:8px;align-items:center}
 label > .row input{flex:1}
+#arrivals-bar { margin-bottom: 12px; }
+#arrivals-bar > span:first-child { margin-right: auto; font-size: 14px; }
+.arrival .a-head { display: flex; gap: 12px; align-items: flex-start; }
+.arrival .a-pick { margin-top: 5px; width: 17px; height: 17px; accent-color: var(--primary); flex-shrink: 0; }
+.arrival.picked { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+.arrival .dest, .arrival .warns { padding-left: 29px; }
+.dup-kind .kind-acts { margin-left: 10px; display: inline-flex; gap: 8px; }
+.dup-bar { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; }
+.dup-bar .muted { margin-right: auto; }
+#arrivals-bar { top: 12px; bottom: auto; }

@@ -3,7 +3,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const S = { boot: null, scan: null, inbox: null, paused: [], filter: "all", query: "", tag: "", draft: null };
+const S = {
+  asel: new Set(), boot: null, scan: null, inbox: null, paused: [], filter: "all", query: "", tag: "", draft: null };
 
 const CAT = {
   script: { label: "Script mods", color: "#2F4A3A" },
@@ -308,6 +309,38 @@ async function loadInbox() {
 
 const shortFolder = (p) => p.split(/[\\/]/).filter(Boolean).pop();
 
+function renderArrivalsBar() {
+  const bar = $("#arrivals-bar"), items = S.inbox?.items || [];
+  if (!items.length) { bar.hidden = true; return; }
+  bar.hidden = false;
+  const picked = items.filter((i) => S.asel.has(i.id));
+  const ready = picked.filter((i) => i.status === "ready");
+  const n = picked.length;
+  bar.innerHTML = n ? `<span><b>${n}</b> selected</span>
+      <button class="btn primary small" id="ab-place" ${ready.length ? "" : "disabled"}>Place ${ready.length === n ? "" : `${ready.length} ready `}selected</button>
+      <button class="btn ghost small" id="ab-aside">Set aside selected</button>
+      <button class="btn link small" id="ab-clear">Clear</button>
+      ${n < items.length ? `<button class="btn link small" id="ab-all">Select all ${items.length}</button>` : ""}`
+    : `<span class="muted">Tick downloads to place or set aside several at once.</span>
+      <button class="btn link small" id="ab-all">Select all ${items.length}</button>`;
+  if ($("#ab-all")) $("#ab-all").onclick = () => { items.forEach((i) => S.asel.add(i.id)); renderInbox(); };
+  if (!n) return;
+  $("#ab-clear").onclick = () => { S.asel.clear(); renderInbox(); };
+  $("#ab-place").onclick = async () => {
+    const skip = n - ready.length;
+    if (skip) toast(`${skip} selected download${skip > 1 ? "s aren't" : " isn't"} ready, so ${skip > 1 ? "they stay" : "it stays"} in Arrivals for you to look at.`);
+    await placeIds(ready.map((i) => i.id));
+    ready.forEach((i) => S.asel.delete(i.id));
+  };
+  $("#ab-aside").onclick = async () => {
+    const ok = await confirmBox(`Set aside ${n} download${n > 1 ? "s" : ""}?`, `They move to <span class="path">Hearthkeep/Set Aside</span>. Nothing is deleted, and you can undo it in History.${fileList(picked.map((i) => i.title))}`, "Set aside");
+    if (!ok) return;
+    const r = await api("reject", { ids: picked.map((i) => i.id) });
+    toast(`Set aside ${n} download${n > 1 ? "s" : ""}`);
+    S.asel.clear(); loadInbox();
+  };
+}
+
 function renderInbox() {
   const box = S.inbox;
   $("#inbox-paths").innerHTML = box.folders.map((f) => `<span class="path">${esc(f.path)}</span>`).join(" and ");
@@ -340,14 +373,25 @@ function renderInbox() {
     if (it.status === "ready") btns = `<button class="btn primary small" data-place="${idx}">Place</button>`;
     else if (it.status === "held") btns = `<button class="btn ghost small" data-force="${idx}">Place anyway</button>`;
     btns += ` <button class="btn ghost small" data-aside="${idx}">${it.status === "installed" ? "Clear from downloads" : "Set aside"}</button>`;
-    return `<article class="arrival ${esc(it.status)}">
-      <div><h3>${esc(it.title)}</h3><div class="tags">${tags}</div></div>
+    return `<article class="arrival ${esc(it.status)} ${S.asel.has(it.id) ? "picked" : ""}">
+      <div class="a-head"><input type="checkbox" class="a-pick" data-asel="${idx}" aria-label="Select ${esc(it.title)}" ${S.asel.has(it.id) ? "checked" : ""}>
+        <div><h3>${esc(it.title)}</h3><div class="tags">${tags}</div></div></div>
       <div class="btns">${btns}</div>
       ${dests ? `<div class="dest">${dests}</div>` : ""}
       ${warns.length ? `<div class="warns">${warns.join("")}</div>` : ""}
     </article>`;
   }).join("");
   const item = (i) => box.items[+i];
+  // keep only selections that are still in the list
+  const live = new Set(box.items.map((i) => i.id));
+  [...S.asel].forEach((id) => { if (!live.has(id)) S.asel.delete(id); });
+  $$("[data-asel]").forEach((c) => (c.onchange = () => {
+    const id = item(c.dataset.asel).id;
+    c.checked ? S.asel.add(id) : S.asel.delete(id);
+    c.closest(".arrival").classList.toggle("picked", c.checked);
+    renderArrivalsBar();
+  }));
+  renderArrivalsBar();
   $$("[data-place]").forEach((b) => (b.onclick = () => placeIds([item(b.dataset.place).id])));
   $$("[data-force]").forEach((b) => (b.onclick = async () => {
     const ok = await confirmBox("Place this download anyway?", "Hearthkeep flagged something unusual about it. Only continue if you trust where it came from.", "Place anyway", true);
@@ -1167,11 +1211,13 @@ function renderDupes() {
     return;
   }
   const order = ["exact", "version", "same_item", "overlap"];
-  let html = "";
+  let html = `<div class="dup-bar"><span class="muted small">${DUPES.groups.length} groups found. Tick the ones to clear out.</span>
+    <button class="btn ghost small" id="dup-all">Tick all</button><button class="btn ghost small" id="dup-none">Untick all</button></div>`;
   for (const kind of order) {
     const gs = DUPES.groups.map((g, i) => [g, i]).filter(([g]) => g.kind === kind);
     if (!gs.length) continue;
-    html += `<div class="dup-kind">${DUP_KIND[kind]} <span class="muted small">${gs.length}</span></div>`;
+    html += `<div class="dup-kind">${DUP_KIND[kind]} <span class="muted small">${gs.length}</span>
+      <span class="kind-acts"><button class="btn link small" data-kall="${kind}">Tick all</button><button class="btn link small" data-knone="${kind}">Untick all</button></span></div>`;
     html += gs.map(([g, i]) => `
       <label class="dup"><input type="checkbox" data-g="${i}" ${g.ticked ? "checked" : ""}>
         <div class="files">
@@ -1189,6 +1235,14 @@ function renderDupes() {
     $("#dup-apply").disabled = !n;
   };
   $$("[data-g]", box).forEach((c) => (c.onchange = () => { DUPES.groups[+c.dataset.g].ticked = c.checked; count(); }));
+  const tick = (pred, on) => {
+    DUPES.groups.forEach((g, i) => { if (pred(g)) { g.ticked = on; const c = $(`[data-g="${i}"]`, box); if (c) c.checked = on; } });
+    count();
+  };
+  $("#dup-all").onclick = () => tick(() => true, true);
+  $("#dup-none").onclick = () => tick(() => true, false);
+  $$("[data-kall]", box).forEach((b) => (b.onclick = (e) => { e.preventDefault(); tick((g) => g.kind === b.dataset.kall, true); }));
+  $$("[data-knone]", box).forEach((b) => (b.onclick = (e) => { e.preventDefault(); tick((g) => g.kind === b.dataset.knone, false); }));
   count();
   $("#dup-apply").onclick = async () => {
     const files = DUPES.groups.filter((g) => g.ticked).flatMap((g) => g.remove.map((r) => r.id));
