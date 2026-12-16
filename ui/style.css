@@ -243,7 +243,7 @@ html[data-theme="dark"] .tag.poses { background: #3C3020; color: #E9C990; }
 
 /* ---------- inputs */
 input[type=search], .form input:not([type=checkbox]), .form select, .drawer input:not([type=checkbox]),
-.drawer textarea, .drawer select, #tag-filter, .welcome input:not([type=checkbox]), .modal input {
+.drawer textarea, .drawer select, #tag-filter, #new-range, .welcome input:not([type=checkbox]), .modal input {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md);
   padding: 9px 13px; width: 100%;
 }
@@ -252,7 +252,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-soft); opacity: .8;
 /* ---------- collection */
 .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 input[type=search] { max-width: 320px; border-radius: 99px; padding-left: 16px; }
-#tag-filter { width: auto; border-radius: 99px; }
+#tag-filter, #new-range { width: auto; border-radius: 99px; }
 .seg { display: inline-flex; background: var(--side); border-radius: 99px; padding: 3px; flex-wrap: wrap; }
 .seg button { border: 0; background: none; padding: 6px 14px; border-radius: 99px; font-size: 14px; }
 .seg button.on { background: var(--surface); box-shadow: 0 1px 2px var(--shadow); }
@@ -492,3 +492,17 @@ legend { font-weight: 500; padding: 0 6px; }
 
 .danger-text{color:var(--rose-ink)}
 .issue-files .file-acts{display:inline-flex;gap:.6rem;flex-shrink:0}
+
+.hold-intro{caption-side:top;text-align:left;padding:14px 16px;border-bottom:1px solid var(--line)}
+.hold-intro p{margin:0 0 10px;max-width:70ch}
+.hold-intro .row{display:flex;gap:8px}
+
+.lib .row{display:flex;gap:8px;align-items:center}
+.lib-wait{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:8px;background:var(--line-soft)}
+
+.bk-progress{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.bk-progress .bar{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden}
+.bk-progress .bar span{display:block;height:100%;width:0;background:var(--primary);transition:width .3s}
+#backup-card .banner{align-items:center}
+label > .row{display:flex;gap:8px;align-items:center}
+label > .row input{flex:1}

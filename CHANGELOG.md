@@ -2,6 +2,19 @@
 
 Every change to Hearthkeep, newest first.
 
+## 0.5.0 (December 15, 2026)
+
+### New
+- **Quick backups from Home.** A Back up now button on Home keeps one copy of your Mods folder up to date. The first backup copies everything; after that only new and changed mods are copied, so it takes seconds. Mods you remove aren't lost: they move into the backup's "Removed from Mods" folder. Home tells you when your mods have changed since the last backup, so you can back up before you play.
+  - Backups go to `C:\Users\<you>\Hearthkeep Backups` by default, outside OneDrive, so they aren't uploaded to the cloud. Change the folder, or add your saves and Tray, in **Settings, Quick backups**.
+  - The full zip backup in Troubleshoot is still there for snapshots, but zips of a large Mods folder are big. Keep only the ones you need.
+- **Recently added** in Collection. See what arrived in the last day, 3 days, week or month, newest first, with the time each one came in. Search and tags work in this view too, and so does multi-select. Each mod's details now show when it was added.
+- **Quarantine**, a holding area for testing. Select mods (or open one) and choose Quarantine to switch them off. They're listed under Collection, Quarantine, separate from Paused. **Bring back half** helps you find a broken mod quickly: bring back half, play, and keep halving until one is left. Bring back all, or one at a time, whenever you like.
+- **Update helper mods from the Updates page.** Press Update (or Get it) on XML Injector, MC Command Center, Better Exceptions, Lot 51 Core and the others. Hearthkeep opens the official page; when your download lands, it puts the new version in, moves the old one to Set Aside and marks it updated. This works even if automatic placing is off. If the download looks unusual, it waits for you in Arrivals instead.
+
+### Fixed
+- Career and aspiration mods that include work uniforms were sorted into CAS (Clothing or Shoes) because of the outfit pieces inside. They now go to Gameplay. To move ones already placed, run Tidy Up, Organize with "Also re-sort Hearthkeep's own folders" ticked.
+
 ## 0.4.2 (December 6, 2026)
 
 ### New

@@ -148,6 +148,10 @@ def scan(settings: dict, state: dict) -> dict:
                 "kind": kind,
                 "size": st.st_size,
                 "mtime": st.st_mtime,
+                # When it arrived: creation time on Windows survives moves within the drive,
+                # so re-sorting doesn't make old mods look new.
+                "added": getattr(st, "st_birthtime", None) or (st.st_ctime if os.name == "nt" else
+                                                               min(st.st_ctime, st.st_mtime)),
                 "norm": classify.normalized_stem(n),
                 **info,
                 "creator": info.get("creator") or classify.guess_creator(n),
@@ -321,6 +325,10 @@ def scan(settings: dict, state: dict) -> dict:
             "installed_date": newest,
             "needed_by": needed.get(lid, []),
             "outdated_after_patch": bool(patched_at and inst_files and newest < patched_at),
+            # Waiting for a download expires after a day, in case it never came.
+            "waiting_since": (lambda t: t if t and time.time() - t < 86400 else None)(
+                state.get("awaiting_helpers", {}).get(lid)),
+            "updated_at": state.get("helper_updates", {}).get(lid),
         })
         if needed.get(lid) and not inst_files:
             issues.append({

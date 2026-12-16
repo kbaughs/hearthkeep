@@ -610,9 +610,11 @@ def _group_for(rel: str, settings: dict) -> list[Path]:
             classify.normalized_stem(c.name) == norm]
 
 
-def pause(rels: list[str], settings: dict) -> dict:
+def pause(rels: list[str], settings: dict, area: str = "paused") -> dict:
+    """Switch mods off by moving them out of Mods (to Paused Mods or Quarantine)."""
     guard(settings)
     mods = config.mods_dir(settings)
+    dest = config.holding_dir(area)
     ops: list = []
     seen = set()
     for rel in rels:
@@ -620,8 +622,8 @@ def pause(rels: list[str], settings: dict) -> dict:
             if f in seen:
                 continue
             seen.add(f)
-            _move(f, config.paused_dir() / f.relative_to(mods), ops)
-    _record("Paused mods", ops)
+            _move(f, dest / f.relative_to(mods), ops)
+    _record("Quarantined mods" if area == "quarantine" else "Paused mods", ops)
     return {"ok": True, "count": len(ops)}
 
 
@@ -659,8 +661,8 @@ def pause_all_scripts(settings: dict) -> dict:
     return pause(rels, settings)
 
 
-def list_paused() -> list[dict]:
-    root = config.paused_dir()
+def list_paused(area: str = "paused") -> list[dict]:
+    root = config.holding_dir(area)
     out = []
     for p in root.rglob("*"):
         if p.is_file():
@@ -669,10 +671,10 @@ def list_paused() -> list[dict]:
     return sorted(out, key=lambda x: x["id"].lower())
 
 
-def resume(rels: list[str], settings: dict) -> dict:
+def resume(rels: list[str], settings: dict, area: str = "paused") -> dict:
     guard(settings)
     mods = config.mods_dir(settings)
-    root = config.paused_dir()
+    root = config.holding_dir(area)
     ops: list = []
     for rel in rels:
         p = root / rel
@@ -681,7 +683,7 @@ def resume(rels: list[str], settings: dict) -> dict:
     for d in sorted((d for d in root.rglob("*") if d.is_dir()), reverse=True):
         if not any(d.iterdir()):
             d.rmdir()
-    _record("Turned mods back on", ops)
+    _record("Brought mods back from Quarantine" if area == "quarantine" else "Turned mods back on", ops)
     return {"ok": True, "count": len(ops)}
 
 

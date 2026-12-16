@@ -21,7 +21,7 @@ import threading
 from pathlib import Path
 
 APP_NAME = "Hearthkeep"
-APP_VERSION = "0.4.2"
+APP_VERSION = "0.5.0"
 
 _lock = threading.Lock()
 
@@ -94,6 +94,8 @@ DEFAULT_SETTINGS = {
     "first_run_done": False,
     "kept_checks": [],           # Checkup checks the player hid
     "check_app_updates": True,
+    "backup_dir": "",            # quick backups; empty = C:\\Users\\<you>\\Hearthkeep Backups
+    "backup_include": [],        # also copy "saves" and/or "tray" with Mods
 }
 
 
@@ -201,6 +203,15 @@ def set_aside_dir() -> Path:
 
 def paused_dir() -> Path:
     return _sub("Paused Mods")
+
+
+def quarantine_dir() -> Path:
+    return _sub("Quarantine")
+
+
+def holding_dir(area: str) -> Path:
+    """Where mods go when they're switched off: 'paused' or 'quarantine'."""
+    return quarantine_dir() if area == "quarantine" else paused_dir()
 
 
 def processed_dir() -> Path:

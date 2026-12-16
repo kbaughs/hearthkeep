@@ -32,6 +32,14 @@ XML = b'<?xml version="1.0"?><I/>'
 
 
 class Sorting(unittest.TestCase):
+    def test_career_with_uniforms_is_gameplay(self):
+        # Real counts from midnitetech_Career_Banking: 5 CAS parts, 132 tuning, 75 SimData
+        career = dbpf.PackageInfo(type_counts={dbpf.T_CASP: 5, dbpf.T_SIMDATA: 75}, tuning_count=132)
+        self.assertEqual(sorting.classify(career, "midnitetech_Career_Banking.package"), ("gameplay", ""))
+        outfit = dbpf.PackageInfo(type_counts={dbpf.T_CASP: 6, dbpf.T_SIMDATA: 2}, tuning_count=1,
+                                  cas_names=["Creator_yfTop_Sweater"])
+        self.assertEqual(sorting.classify(outfit, "Creator_Sweater.package")[0], "cas")
+
     def test_classify(self):
         cases = {
             "Pralinesims_Blush_N73_Purpose.package": (casp(1, "Pralinesims_yfMakeupBlush_Pink"), ("cas", "makeup")),

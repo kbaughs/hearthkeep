@@ -44,6 +44,7 @@
         <p class="lede" id="home-lede">Looking through your Mods folder…</p>
       </header>
       <div id="app-update-banner"></div>
+      <div id="backup-card"></div>
       <div id="no-mods-banner"></div>
       <div id="tidy-banner"></div>
       <div id="patch-banner"></div>
@@ -97,9 +98,15 @@
           <button data-k="all" class="on">All</button>
           <button data-k="script">Script mods</button>
           <button data-k="package">Packages</button>
+          <button data-k="new">Recently added</button>
           <button data-k="flag">Flagged</button>
           <button data-k="paused">Paused</button>
+          <button data-k="quarantine">Quarantine</button>
         </div>
+        <select id="new-range" aria-label="Added within" hidden>
+          <option value="1">Last day</option><option value="3">Last 3 days</option>
+          <option value="7" selected>Last week</option><option value="30">Last month</option>
+        </select>
         <select id="tag-filter" aria-label="Filter by tag"><option value="">Any tag</option></select>
       </div>
       <div class="table-wrap"><table class="grid" id="mod-table"></table></div>
@@ -200,7 +207,7 @@
         </div>
         <div class="tool">
           <h3>Back up</h3>
-          <p class="muted">Saves a zip copy in Documents/Hearthkeep/Backups.</p>
+          <p class="muted">A full zip copy in Documents/Hearthkeep/Backups, for keeping a snapshot. For everyday backups, use Back up on Home: it only copies what changed.</p>
           <div class="checks">
             <label><input type="checkbox" value="mods" checked> Mods</label>
             <label><input type="checkbox" value="tray" checked> Tray (lots, rooms, Sims)</label>
@@ -279,6 +286,15 @@
             <small class="muted">Hearthkeep checks these folders for new mods and CC. Tip: a separate "Sims Downloads" folder keeps things tidy.</small>
           </div>
           <label>Game install folder<input name="game_dir"><small>Used to see which packs you have. Leave blank to find it automatically.</small></label>
+        </div>
+
+        <div class="panel">
+          <h2>Quick backups</h2>
+          <p class="muted small">The Back up button on Home keeps one copy of your Mods folder up to date, copying only what changed. Mods you remove are kept in the backup's "Removed from Mods" folder.</p>
+          <label>Backup folder<span class="row"><input name="backup_dir"><button type="button" class="btn ghost small" id="pick-backup">Choose…</button></span>
+            <small>Leave blank for the usual place. Pick a folder outside OneDrive, or every backup gets uploaded to the cloud.</small></label>
+          <label class="check"><input type="checkbox" name="bk_saves"> Also back up my saves</label>
+          <label class="check"><input type="checkbox" name="bk_tray"> Also back up my Tray (saved households and lots)</label>
         </div>
 
         <div class="panel">

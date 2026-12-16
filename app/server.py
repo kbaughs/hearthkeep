@@ -20,7 +20,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (classify, config, duplicates, organizer, packs, recovery, scanner, sorter,
+from . import (backup, classify, config, duplicates, organizer, packs, recovery, scanner, sorter,
                troubleshoot, updater, updates)
 
 # The ui folder sits next to the app folder, wherever this copy of the code lives
@@ -118,7 +118,49 @@ def api_scan(_):
 
 
 def api_inbox(_):
-    return sorter.list_inbox(_settings())
+    res = sorter.list_inbox(_settings())
+    reg = classify.registry(_settings().get("registry_url", ""))
+    for item in res.get("items", []):
+        names = [item.get("name", "")] + [Path(x).name for x in item.get("files", [])] + \
+                [Path(p.get("dest", "")).name for p in item.get("placements", [])]
+        item["helpers"] = helpers_in(names, reg)
+    return res
+
+
+def helpers_in(names: list[str], reg: dict) -> list[str]:
+    """Which helper mods (XML Injector, MCCC...) a download contains, judged by file names."""
+    low = [n.lower().replace(" ", "") for n in names if n]
+    found = []
+    for lib in reg["libraries"]:
+        keys = [k.lower() for k in lib.get("presence", {}).get("filename", [])]
+        if any(k in n for k in keys for n in low):
+            found.append(lib["id"])
+    return found
+
+
+# helper mods: Update opens the page and waits for the download
+def api_helper_wait(b):
+    st = config.load_state()
+    waiting = st.setdefault("awaiting_helpers", {})
+    if b.get("cancel"):
+        waiting.pop(b["lib"], None)
+    else:
+        waiting[b["lib"]] = time.time()
+        if b.get("url"):
+            api_open_url({"url": b["url"]})
+    config.save_state(st)
+    return {"ok": True, "waiting": waiting}
+
+
+def api_helper_done(b):
+    st = config.load_state()
+    waiting = st.setdefault("awaiting_helpers", {})
+    done = st.setdefault("helper_updates", {})
+    for lib in b.get("libs", []):
+        waiting.pop(lib, None)
+        done[lib] = time.time()
+    config.save_state(st)
+    return {"ok": True}
 
 
 def api_place(b):
@@ -134,7 +176,11 @@ def api_fix(b):
 
 
 def api_pause(b):
-    return sorter.pause(b.get("ids", []), _settings())
+    return sorter.pause(b.get("ids", []), _settings(), area=_area(b))
+
+
+def _area(b):
+    return "quarantine" if b.get("area") == "quarantine" else "paused"
 
 
 def api_remove(b):
@@ -145,12 +191,13 @@ def api_pause_scripts(_):
     return sorter.pause_all_scripts(_settings())
 
 
-def api_paused(_):
-    return {"items": sorter.list_paused(), "folder": str(config.paused_dir())}
+def api_paused(b):
+    area = _area(b or {})
+    return {"items": sorter.list_paused(area), "folder": str(config.holding_dir(area))}
 
 
 def api_resume(b):
-    return sorter.resume(b.get("ids", []), _settings())
+    return sorter.resume(b.get("ids", []), _settings(), area=_area(b))
 
 
 def api_history(_):
@@ -385,6 +432,14 @@ def api_create_mods(_):
 
 def api_backup(b):
     return _start_job(troubleshoot.backup, _settings(), b.get("include", ["mods", "tray", "saves"]))
+
+
+def api_quick_backup_status(_):
+    return backup.status(_settings())
+
+
+def api_quick_backup(_):
+    return _start_job(backup.run, _settings())
 
 
 def api_backups(_):

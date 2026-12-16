@@ -135,6 +135,10 @@ def classify(info: dbpf.PackageInfo, name: str) -> tuple[str, str]:
     if _is_override_name(tokens):
         return "overrides", ""
     if casp:
+        # Careers, aspirations and other gameplay mods often carry a few outfit pieces
+        # (work uniforms). If tuning far outweighs the CAS parts, it's a gameplay mod.
+        if tuning >= 10 and tuning > 3 * casp:
+            return "gameplay", ""
         return "cas", cas_sub(info, name)
     if sliders:
         return "cas", "sliders"

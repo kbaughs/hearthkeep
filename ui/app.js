@@ -71,6 +71,7 @@ async function waitJob(id, onProgress) {
 }
 
 const fmtSize = (b) => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
+const fmtWhen = (t) => t ? new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 const fmtDate = (t) => t ? new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
 const fileList = (files, n = 12) => `<ul>${files.slice(0, n).map((f) => `<li>${esc(f)}</li>`).join("")}${files.length > n ? `<li>and ${files.length - n} more</li>` : ""}</ul>`;
 const packName = (code) => ((S.boot.packs.all || []).find((p) => p.code === code) || { name: code }).name;
@@ -107,7 +108,7 @@ function go(page) {
   closeDrawer();
   if (page === "arrivals") loadInbox();
   if (page === "history") loadHistory();
-  if (page === "collection") loadPaused().then(renderTable);
+  if (page === "collection") Promise.all([loadPaused(), loadQuarantine()]).then(renderTable);
   if (page === "troubleshoot") renderTroubleshoot();
   if (page === "settings") fillSettings();
   if (page === "tidy") { loadAsideInfo(); loadImportSuggest(); }
@@ -156,7 +157,53 @@ function patchBanner(target) {
   target.querySelector('[data-act="ack"]').onclick = async () => { await api("ack_patch"); rescan(true); };
 }
 
+// ------------------------------------------------------------------ quick backup (Home)
+const ago = (t) => {
+  const s = Date.now() / 1000 - t;
+  if (s < 90) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} minutes ago`;
+  if (s < 86400 * 1.5) return `${Math.round(s / 3600)} hour${Math.round(s / 3600) === 1 ? "" : "s"} ago`;
+  return `${Math.round(s / 86400)} days ago`;
+};
+let backupRunning = false;
+async function renderBackupCard() {
+  if (backupRunning || !S.scan?.exists) { if (!S.scan?.exists) $("#backup-card").innerHTML = ""; return; }
+  const b = await api("quick_backup_status");
+  const last = b.last || {};
+  const modsBytes = S.scan.files.reduce((t, f) => t + (f.size || 0), 0);
+  const due = !last.time || b.changed_since;
+  let text;
+  if (!last.time) text = `<b>Back up your Mods folder before you play.</b> The first backup copies everything (about ${fmtSize(modsBytes)}) to <span class="path">${esc(b.folder)}</span>. After that, only new and changed mods are copied, so it takes seconds.`;
+  else if (b.changed_since) text = `<b>Your mods changed since the last backup</b> (${ago(last.time)}). Back up now so you can get back to a working folder if something breaks.`;
+  else text = `<b>Backed up ${ago(last.time)}.</b> Nothing has changed since, so you're covered.`;
+  const warn = b.in_onedrive ? `<p class="small warn-text">This backup folder is inside OneDrive, so every backup is uploaded to the cloud. Choose a folder outside OneDrive in Settings.</p>` : "";
+  $("#backup-card").innerHTML = `<div class="banner ${due ? "" : "calm"}" id="bk-banner"><div class="moon">⛉</div>
+    <div class="grow"><p>${text}</p>${warn}<div class="bk-progress" hidden><div class="bar"><span></span></div><span class="small muted" id="bk-msg"></span></div></div>
+    <div class="actions">
+      <button class="btn ${due ? "primary" : "ghost"} small" id="bk-go">Back up now</button>
+      ${last.time ? `<button class="btn link small" id="bk-open">Open backup folder</button>` : ""}
+    </div></div>`;
+  $("#bk-go").onclick = runQuickBackup;
+  if ($("#bk-open")) $("#bk-open").onclick = () => api("reveal", { path: b.folder });
+}
+async function runQuickBackup() {
+  backupRunning = true;
+  const go = $("#bk-go"); go.disabled = true; go.textContent = "Backing up…";
+  const prog = $("#bk-banner .bk-progress"); prog.hidden = false;
+  try {
+    const { job } = await api("quick_backup");
+    const j = await waitJob(job, (x) => {
+      $("#bk-banner .bar span").style.width = `${x.progress || 0}%`;
+      $("#bk-msg").textContent = x.message || "";
+    });
+    const r = j.result || {};
+    if (j.status !== "done" || !r.ok) toast(r.error || j.error || "The backup didn't finish.", true);
+    else toast(r.copied ? `Backed up: ${r.copied} file${r.copied > 1 ? "s" : ""} copied (${fmtSize(r.copied_bytes)})${r.removed ? `, ${r.removed} removed mod${r.removed > 1 ? "s" : ""} kept aside` : ""}.` : "Backed up. Nothing had changed.");
+  } finally { backupRunning = false; renderBackupCard(); }
+}
+
 function renderHome() {
+  renderBackupCard();
   const sc = S.scan;
   $("#greeting").textContent = greeting();
   $("#no-mods-banner").innerHTML = sc.exists ? "" : `
@@ -252,6 +299,7 @@ async function loadInbox() {
   if (!S.inbox) $("#arrivals-list").innerHTML = `<p class="muted">Checking your downloads…</p>`;
   S.inbox = await api("inbox");
   renderInbox();
+  await placeAwaitedHelpers(S.inbox.items);
   if (S.boot.settings.auto_sort) {
     const ready = S.inbox.items.filter((i) => i.status === "ready").map((i) => i.id);
     if (ready.length) await placeIds(ready, false, true);
@@ -320,6 +368,30 @@ async function placeIds(ids, force = false, auto = false) {
   rescan(true);
 }
 
+// Helper mods the player pressed Update on: place them as soon as the download lands.
+let placingHelpers = false;
+async function placeAwaitedHelpers(items) {
+  const libs = (S.scan?.libraries || []).filter((l) => l.waiting_since);
+  if (!libs.length || placingHelpers) return;
+  const waiting = libs.map((l) => l.id);
+  const hits = items.filter((i) => (i.helpers || []).some((h) => waiting.includes(h)));
+  if (!hits.length) return;
+  placingHelpers = true;
+  try {
+    const ready = hits.filter((i) => i.status === "ready");
+    const held = hits.filter((i) => i.status !== "ready");
+    if (ready.length) {
+      await api("place", { ids: ready.map((i) => i.id) });
+      const done = [...new Set(ready.flatMap((i) => i.helpers).filter((h) => waiting.includes(h)))];
+      await api("helper_done", { libs: done });
+      const names = done.map((id) => libs.find((l) => l.id === id)?.name || id).join(" and ");
+      toast(`${names} updated. The old version is in Set Aside.`);
+      S.inbox = await api("inbox"); renderInbox(); await rescan(true);
+    }
+    if (held.length) toast(`${held.map((i) => i.title).join(", ")} arrived, but Hearthkeep wants you to look at it first. Open Arrivals.`, true);
+  } finally { placingHelpers = false; }
+}
+
 $("#btn-place-all").onclick = async () => {
   const ready = S.inbox.items.filter((i) => i.status === "ready");
   const ok = await confirmBox(`Place ${ready.length} download${ready.length > 1 ? "s" : ""}?`, `Each goes to the folder shown on its card.${fileList(ready.map((r) => r.title), 8)}`, "Place all");
@@ -332,9 +404,32 @@ async function loadPaused() {
   const r = await api("paused");
   S.paused = r.items;
 }
+async function loadQuarantine() {
+  const r = await api("paused", { area: "quarantine" });
+  S.quarantine = r.items;
+}
+const HOLD = {
+  paused: { list: () => S.paused, load: loadPaused, empty: "No paused mods.", back: "Turn back on",
+    foot: "Paused mods live in Documents/Hearthkeep/Paused Mods, outside the game's reach." },
+  quarantine: { list: () => S.quarantine || [], load: loadQuarantine, empty: "Nothing in Quarantine. Select mods anywhere in Collection and choose Quarantine to switch them off for testing.",
+    back: "Bring back", foot: "Quarantined mods live in Documents/Hearthkeep/Quarantine, outside the game's reach." },
+};
+async function bringBack(area, ids) {
+  const r = await api("resume", { ids, area });
+  toast(`Brought back ${r.count} file${r.count !== 1 ? "s" : ""}`);
+  S.sel.clear(); await HOLD[area].load(); rescan(true);
+}
 
-function syncSeg() { $$("#kind-filter button").forEach((b) => b.classList.toggle("on", b.dataset.k === S.filter)); }
-$$("#kind-filter button").forEach((b) => (b.onclick = () => { S.filter = b.dataset.k; syncSeg(); renderTable(); }));
+function syncSeg() {
+  $$("#kind-filter button").forEach((b) => b.classList.toggle("on", b.dataset.k === S.filter));
+  $("#new-range").hidden = S.filter !== "new";
+}
+$("#new-range").onchange = () => renderTable();
+$$("#kind-filter button").forEach((b) => (b.onclick = async () => {
+  S.filter = b.dataset.k; S.sel.clear(); syncSeg();
+  if (S.filter === "quarantine") await loadQuarantine();
+  renderTable();
+}));
 $("#search").oninput = (e) => { S.query = e.target.value; renderTable(); };
 $("#tag-filter").onchange = (e) => { S.tag = e.target.value; renderTable(); };
 
@@ -365,6 +460,10 @@ function filteredFiles() {
   if (S.filter === "script") files = files.filter((f) => f.kind === "script");
   if (S.filter === "package") files = files.filter((f) => f.kind === "package");
   if (S.filter === "flag") files = files.filter(isFlagged);
+  if (S.filter === "new") {
+    const since = Date.now() / 1000 - (+$("#new-range").value || 7) * 86400;
+    files = files.filter((f) => (f.added || f.mtime) >= since).sort((a, b) => (b.added || 0) - (a.added || 0));
+  }
   if (S.tag) files = files.filter((f) => allTags(f).includes(S.tag));
   if (q) files = files.filter((f) => `${f.id} ${f.creator} ${typeLabel(f)} ${allTags(f).join(" ")}`.toLowerCase().includes(q));
   return files;
@@ -374,23 +473,30 @@ function renderTable() {
   if (!S.scan) return;
   const q = S.query.trim().toLowerCase();
   const t = $("#mod-table");
-  if (S.filter === "paused") {
-    const rows = S.paused.filter((p) => !q || p.id.toLowerCase().includes(q));
+  if (HOLD[S.filter]) {
+    const area = S.filter, h = HOLD[area];
+    const rows = h.list().filter((p) => !q || p.id.toLowerCase().includes(q));
     S.visible = rows.map((p) => p.id);
-    t.innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="sel-all" aria-label="Select all"></th><th>Paused file</th><th>Type</th><th class="num">Size</th><th></th></tr></thead><tbody>${rows.map((p) => `
+    const intro = area === "quarantine" && h.list().length ? `<caption class="hold-intro">
+      <p>Testing which mod causes a problem? <b>Bring back half</b>, then play. If the problem comes back, it's in that half: quarantine half of those again. If not, it's in the half still here. Repeat until one is left.</p>
+      <div class="row"><button class="btn primary small" id="q-half">Bring back half (${Math.ceil(h.list().length / 2)})</button>
+      <button class="btn ghost small" id="q-all">Bring back all ${h.list().length}</button></div></caption>` : "";
+    t.innerHTML = `${intro}<thead><tr><th class="ck"><input type="checkbox" id="sel-all" aria-label="Select all"></th><th>${area === "quarantine" ? "Quarantined file" : "Paused file"}</th><th>Type</th><th class="num">Size</th><th></th></tr></thead><tbody>${rows.map((p) => `
       <tr data-pid="${esc(p.id)}"><td class="ck"><input type="checkbox" data-sel="${esc(p.id)}" ${S.sel.has(p.id) ? "checked" : ""}></td><td><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.id)}</div></td>
       <td>${p.kind === "script" ? "Script" : "Package"}</td><td class="num">${fmtSize(p.size)}</td>
-      <td class="num"><button class="btn ghost small" data-resume="${esc(p.id)}">Turn back on</button></td></tr>`).join("") ||
-      `<tr><td colspan="5" class="muted">No paused mods.</td></tr>`}</tbody>`;
-    $$("[data-resume]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); await api("resume", { ids: [b.dataset.resume] }); toast("Turned back on"); await loadPaused(); rescan(true); }));
-    $("#table-foot").textContent = "Paused mods live in Documents/Hearthkeep/Paused Mods, outside the game's reach.";
+      <td class="num"><button class="btn ghost small" data-resume="${esc(p.id)}">${h.back}</button></td></tr>`).join("") ||
+      `<tr><td colspan="5" class="muted">${h.empty}</td></tr>`}</tbody>`;
+    $$("[data-resume]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); bringBack(area, [b.dataset.resume]); }));
+    if ($("#q-half")) $("#q-half").onclick = () => bringBack(area, h.list().slice(0, Math.ceil(h.list().length / 2)).map((p) => p.id));
+    if ($("#q-all")) $("#q-all").onclick = () => bringBack(area, h.list().map((p) => p.id));
+    $("#table-foot").textContent = h.foot;
     wireSelection();
     return;
   }
   const files = filteredFiles();
   const shown = files.slice(0, 400);
   S.visible = files.map((f) => f.id);
-  t.innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="sel-all" aria-label="Select all"></th><th>Name</th><th>Type</th><th>Status</th><th>Changed</th><th class="num">Size</th></tr></thead><tbody>${shown.map((f) => {
+  t.innerHTML = `<thead><tr><th class="ck"><input type="checkbox" id="sel-all" aria-label="Select all"></th><th>Name</th><th>Type</th><th>Status</th><th>${S.filter === "new" ? "Added" : "Changed"}</th><th class="num">Size</th></tr></thead><tbody>${shown.map((f) => {
     const st = f.patch_check && f.status === "unknown" ? `<span class="pill check">Check after patch</span>` : `<span class="pill ${esc(f.status)}">${esc(STATUS[f.status] || f.status)}</span>`;
     const chips = [
       f.keep ? `<span class="chip kept">Kept</span>` : "",
@@ -399,7 +505,7 @@ function renderTable() {
       ...(f.unmet_mods || []).map((m) => `<span class="chip need">Needs ${esc(m)}</span>`),
     ].join("");
     return `<tr data-id="${esc(f.id)}" class="${S.sel.has(f.id) ? "picked" : ""}"><td class="ck"><input type="checkbox" data-sel="${esc(f.id)}" ${S.sel.has(f.id) ? "checked" : ""} aria-label="Select ${esc(f.name)}"></td><td><div class="namecell">${thumb(f)}<div><div class="name">${esc(f.name)}</div><div class="sub">${esc(f.id.split("/").slice(0, -1).join("/") || "Mods")}${f.creator ? ", by " + esc(f.creator) : ""}</div>${chips ? `<div class="chips">${chips}</div>` : ""}</div></div></td>
-      <td>${esc(typeLabel(f))}</td><td>${st}</td><td class="num">${fmtDate(f.mtime)}</td><td class="num">${fmtSize(f.size)}</td></tr>`;
+      <td>${esc(typeLabel(f))}</td><td>${st}</td><td class="num">${S.filter === "new" ? fmtWhen(f.added || f.mtime) : fmtDate(f.mtime)}</td><td class="num">${fmtSize(f.size)}</td></tr>`;
   }).join("") || `<tr><td colspan="6" class="muted">Nothing matches.</td></tr>`}</tbody>`;
   $("#table-foot").textContent = files.length > shown.length ? `Showing ${shown.length} of ${files.length}. Search to narrow it down, or use Select all ${files.length} below.` : `${files.length} file${files.length === 1 ? "" : "s"}`;
   $$("tbody tr[data-id]", t).forEach((r) => (r.onclick = (e) => {
@@ -434,26 +540,28 @@ function drawBulkBar() {
   const n = S.sel.size;
   bar.hidden = !n;
   if (!n) return;
-  const paused = S.filter === "paused";
+  const hold = HOLD[S.filter] ? S.filter : "";
   const more = S.visible.length > n && S.visible.length > $$("[data-sel]").length;
   bar.innerHTML = `
     <span class="bulk-count"><b>${n}</b> selected${more ? ` <button class="btn link small" id="b-all">Select all ${S.visible.length}</button>` : ""}</span>
-    ${paused ? `<button class="btn primary small" id="b-resume">Turn back on</button>` : `
+    ${hold ? `<button class="btn primary small" id="b-resume">${HOLD[hold].back}</button>` : `
     <select id="b-status" aria-label="Mark as"><option value="">Mark as…</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
     <button class="btn ghost small" id="b-tags">Tags…</button>
     <button class="btn ghost small" id="b-needs">Needs…</button>
     <button class="btn ghost small" id="b-move">Move to…</button>
     <button class="btn ghost small" id="b-keep">Keep</button>
     <button class="btn ghost small" id="b-pause">Pause</button>
+    <button class="btn ghost small" id="b-quarantine">Quarantine</button>
     <button class="btn ghost small danger-text" id="b-delete">Delete</button>`}
     <button class="btn link small" id="b-clear">Clear</button>`;
   const ids = () => [...S.sel];
   if ($("#b-all")) $("#b-all").onclick = () => { S.visible.forEach((id) => S.sel.add(id)); renderTable(); };
   $("#b-clear").onclick = () => { S.sel.clear(); renderTable(); };
-  if (paused) {
-    $("#b-resume").onclick = async () => { const r = await api("resume", { ids: ids() }); toast(`Turned ${r.count} back on`); S.sel.clear(); await loadPaused(); rescan(true); };
+  if (hold) {
+    $("#b-resume").onclick = () => bringBack(hold, ids());
     return;
   }
+  $("#b-quarantine").onclick = () => quarantine(ids());
   $("#b-status").onchange = async (e) => {
     const v = e.target.value; if (!v) return;
     await api("bulk_mod", { ids: ids(), status: v });
@@ -477,6 +585,16 @@ function drawBulkBar() {
   $("#b-tags").onclick = () => bulkTags(ids());
   $("#b-needs").onclick = () => bulkNeeds(ids());
   $("#b-move").onclick = () => moveDialog(ids());
+}
+
+async function quarantine(idList, after) {
+  const n = idList.length;
+  const ok = await confirmBox(`Quarantine ${n} mod${n > 1 ? "s" : ""}?`, `They're switched off and listed under <b>Collection, Quarantine</b>, separate from Paused, so you can test whether they cause a problem. Bring them back all at once, or half at a time to narrow it down. Script mods take the files that came with them.`, "Quarantine");
+  if (!ok) return;
+  const r = await api("pause", { ids: idList, area: "quarantine" });
+  toast(`Quarantined ${r.count} file${r.count !== 1 ? "s" : ""}`); S.sel.clear();
+  if (after) after();
+  rescan(true);
 }
 
 function formBox(title, html, okLabel) {
@@ -566,6 +684,7 @@ function openDrawer(id) {
     <div class="meta">
       <span>Location</span><b>Mods/${esc(f.id)}</b>
       <span>Type</span><b>${f.kind === "script" ? "Script mod" : esc((CAT[f.category] || CAT.other).label)}</b>
+      <span>Added</span><b>${fmtDate(f.added || f.mtime)}</b>
       <span>Changed</span><b>${fmtDate(f.mtime)}</b>
       ${f.needs.length ? `<span>Uses</span><b>${f.needs.map(libName).map(esc).join(", ")}</b>` : ""}
       ${f.provides.length ? `<span>Provides</span><b>${f.provides.map(libName).map(esc).join(", ")}</b>` : ""}
@@ -604,6 +723,7 @@ function openDrawer(id) {
       <button class="btn ghost" id="d-reveal">Show in folder</button>
       <button class="btn ghost" id="d-move">Move to…</button>
       <button class="btn ghost" id="d-pause">Pause</button>
+      <button class="btn ghost" id="d-quarantine">Quarantine</button>
       <button class="btn ghost danger-text" id="d-delete">Delete</button>
     </div>`;
   d.hidden = false;
@@ -683,6 +803,7 @@ function openDrawer(id) {
     toast(res.ok ? (res.changed ? "The page changed. There may be an update." : res.note || `No change${res.summary ? ": " + res.summary : ""}`) : res.error, !res.ok);
     rescan(true);
   };
+  $("#d-quarantine").onclick = () => quarantine([f.id], closeDrawer);
   $("#d-delete").onclick = async () => {
     const ok = await confirmBox("Delete this mod?", `${f.kind === "script" ? "It and the files that came with it move" : "It moves"} to <span class="path">Hearthkeep/Set Aside</span>, out of the game's reach. Changed your mind? Undo it in History. It's only gone for good when you empty Set Aside in Tidy Up.`, "Delete", true);
     if (!ok) return;
@@ -805,9 +926,23 @@ function renderUpdates() {
       <span class="muted small">${esc(l.creator)}${l.installed_date ? ", yours is from " + fmtDate(l.installed_date) : ""}</span>
       <span class="small">${esc(l.tip)}</span>
       ${l.needed_by.length ? `<span class="small">Used by ${l.needed_by.length} of your mods</span>` : ""}
-      <div><button class="btn link small" data-url="${esc(l.url)}">Official page</button></div></div>`;
+      ${l.updated_at ? `<span class="ok-text small">Updated by Hearthkeep ${fmtDate(l.updated_at)}</span>` : ""}
+      ${l.waiting_since ? `<div class="lib-wait"><span class="small">Waiting for the download. Save it to your downloads folder and Hearthkeep puts it in.</span>
+        <button class="btn link small" data-cancel="${esc(l.id)}">Stop waiting</button></div>`
+      : `<div class="row"><button class="btn ${l.installed && l.outdated_after_patch ? "primary" : "ghost"} small" data-upd="${esc(l.id)}">${l.installed ? "Update" : "Get it"}</button>
+        <button class="btn link small" data-url="${esc(l.url)}">Official page</button></div>`}</div>`;
   }).join("");
   $$("#updates-libs [data-url]").forEach((b) => (b.onclick = () => api("open_url", { url: b.dataset.url })));
+  $$("#updates-libs [data-upd]").forEach((b) => (b.onclick = async () => {
+    const l = libs.find((x) => x.id === b.dataset.upd);
+    const ok = await confirmBox(`${l.installed ? "Update" : "Get"} ${esc(l.name)}?`, `Hearthkeep opens the official page. Download the newest version there and save it to your downloads folder, as a zip or as the files themselves. As soon as it lands, Hearthkeep puts it in your Mods folder${l.installed ? " and moves the old version to Set Aside" : ""}. You don't have to do anything else.`, "Open the page");
+    if (!ok) return;
+    await api("helper_wait", { lib: l.id, url: l.url });
+    await rescan(true); renderUpdates();
+  }));
+  $$("#updates-libs [data-cancel]").forEach((b) => (b.onclick = async () => {
+    await api("helper_wait", { lib: b.dataset.cancel, cancel: true }); await rescan(true); renderUpdates();
+  }));
 
   const watched = S.scan.files.filter((f) => f.url);
   $("#watch-list").innerHTML = watched.length ? watched.map((f) => `
@@ -1268,6 +1403,10 @@ function fillSettings() {
   f.start_page.value = s.start_page;
   for (const [k, v] of Object.entries(s.category_folders)) if (f["cat_" + k]) f["cat_" + k].value = v;
   f.sims_dir.placeholder = S.boot.paths.sims;
+  f.backup_dir.value = s.backup_dir || "";
+  api("quick_backup_status").then((b) => { f.backup_dir.placeholder = b.default_folder; });
+  f.bk_saves.checked = (s.backup_include || []).includes("saves");
+  f.bk_tray.checked = (s.backup_include || []).includes("tray");
   f.game_dir.placeholder = S.boot.packs.game_dir || "Not found yet";
   setSeg("theme", s.theme); setSeg("text_size", s.text_size); setSeg("packs_mode", s.packs_mode);
   S.draftInbox = [...(s.inbox_dirs || [])];
@@ -1288,12 +1427,19 @@ $("#settings-form").onsubmit = async (e) => {
   };
   for (const k of ["auto_sort", "use_creator_subfolders", "cas_subfolders", "show_shelf", "reduce_motion", "check_updates_on_open", "check_app_updates", "guard_game_running"]) patch[k] = f[k].checked;
   patch.sort_rules = S.draftRules;
+  patch.backup_dir = f.backup_dir.value.trim();
+  patch.backup_include = [f.bk_saves.checked && "saves", f.bk_tray.checked && "tray"].filter(Boolean);
   if (S.draftPacks) patch.owned_packs = S.draftPacks;
   await saveSettings(patch);
   S.boot = await api("bootstrap");
   applyLook(); fillSettings(); rescan(true);
 };
 $("#rerun-welcome").onclick = () => showWelcome();
+$("#pick-backup").onclick = async () => {
+  const f = $("#settings-form");
+  const p = await pickFolder("Choose where quick backups go", f.backup_dir.value || f.backup_dir.placeholder);
+  if (p) f.backup_dir.value = p;
+};
 
 function drawRules() {
   const rules = S.draftRules || [];
@@ -1450,6 +1596,7 @@ document.addEventListener("keydown", (e) => {
     const after = fresh.items.map((i) => i.id);
     if (after.join("|") !== before.join("|")) {
       S.inbox = fresh; renderInbox();
+      await placeAwaitedHelpers(fresh.items);
       const newOnes = after.filter((id) => !before.includes(id));
       if (newOnes.length) toast(`${newOnes.length} new download${newOnes.length > 1 ? "s" : ""} in Arrivals`);
       if (S.boot.settings.auto_sort) loadInbox();

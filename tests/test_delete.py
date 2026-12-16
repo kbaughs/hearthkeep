@@ -45,6 +45,21 @@ class Delete(unittest.TestCase):
         self.assertTrue((self.mods / "Script Mods/coolmod.ts4script").exists())
         sorter.undo(r["journal"], self.s)
 
+    def test_quarantine_and_bring_back(self):
+        r = server.api_pause({"ids": ["Script Mods/coolmod.ts4script", "CAS/Someone/Dress.package"],
+                              "area": "quarantine"})
+        self.assertEqual(r["count"], 4)
+        q = server.api_paused({"area": "quarantine"})["items"]
+        self.assertEqual(len(q), 4)
+        self.assertEqual(server.api_paused({})["items"], [], "quarantine is separate from Paused")
+        self.assertFalse((self.mods / "CAS/Someone/Dress.package").exists())
+        half = [x["id"] for x in q[:2]]
+        server.api_resume({"ids": half, "area": "quarantine"})
+        self.assertEqual(len(server.api_paused({"area": "quarantine"})["items"]), 2)
+        server.api_resume({"ids": [x["id"] for x in q[2:]], "area": "quarantine"})
+        for rel in ("Script Mods/coolmod.ts4script", "Script Mods/coolmod.cfg", "CAS/Someone/Dress.package"):
+            self.assertTrue((self.mods / rel).exists(), rel)
+
     def test_refuses_paths_outside_mods(self):
         outside = TMP / "precious.txt"
         outside.write_text("keep me")
